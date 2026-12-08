@@ -1,0 +1,361 @@
+import type { TranslationKey } from "@/lib/i18n";
+
+import { hasPermission } from "@/lib/auth/permissions";
+
+export type AdminNavIcon =
+  | "overview"
+  | "farmers"
+  | "farms"
+  | "staff"
+  | "users"
+  | "quality"
+  | "animals"
+  | "health"
+  | "reproduction"
+  | "feed"
+  | "milk"
+  | "visits"
+  | "followups"
+  | "loyalty"
+  | "support"
+  | "notifications"
+  | "reports"
+  | "analytics"
+  | "roles"
+  | "privacy"
+  | "activity"
+  | "settings"
+  | "ai"
+  | "aiChat"
+  | "aiKnowledge"
+  | "aiEscalations"
+  | "aiUsage"
+  | "aiLimits"
+  | "aiConfig";
+
+export interface AdminNavigationItem {
+  /** No href means the destination is planned and shown as disabled. */
+  href?: string;
+  labelKey: TranslationKey;
+  /** Simple helper text shown as a tooltip on hover/focus. */
+  description?: string;
+  icon: AdminNavIcon;
+  /** Laravel permission (or list of accepted permissions) required to see the destination. */
+  permission?: string | readonly string[];
+  /** Planned modules are navigation previews, never links to unfinished pages. */
+  planned?: boolean;
+}
+
+export interface AdminNavigationSection {
+  titleKey: TranslationKey;
+  items: readonly AdminNavigationItem[];
+}
+
+/**
+ * The administrative workspace has its own grouped navigation. Implemented
+ * pages are real links guarded by Laravel permissions; planned modules have no
+ * href and are rendered as disabled "Soon" rows so the dashboard never implies
+ * an unfinished page is available.
+ */
+export const adminNavigation: readonly AdminNavigationSection[] = [
+  {
+    titleKey: "admin.nav.main",
+    items: [
+      {
+        href: "/admin",
+        labelKey: "nav.adminOverview",
+        description: "Quick summary of farms, animals, milk, and daily tasks",
+        icon: "overview",
+      },
+    ],
+  },
+  {
+    titleKey: "admin.nav.peopleFarms",
+    items: [
+      {
+        href: "/admin/farmers",
+        labelKey: "admin.nav.farmers",
+        description: "Manage registered farmers and contact info",
+        icon: "farmers",
+        permission: "farmer.view",
+      },
+      {
+        href: "/admin/farmer-verifications",
+        labelKey: "verify.title",
+        description: "Approve or reject self-registered farmers",
+        icon: "farmers",
+        permission: "farmer.verify",
+      },
+      {
+        href: "/admin/farms",
+        labelKey: "admin.nav.farms",
+        description: "View and manage farms and animal sheds",
+        icon: "farms",
+        permission: "farm.view",
+      },
+      {
+        href: "/admin/staff",
+        labelKey: "admin.nav.staff",
+        description: "Manage field officers and staff assignments",
+        icon: "staff",
+        permission: "staff.view",
+      },
+    ],
+  },
+  {
+    titleKey: "admin.nav.livestock",
+    items: [
+      {
+        href: "/admin/animals",
+        labelKey: "admin.nav.animals",
+        description: "Browse all animals and open animal profiles",
+        icon: "animals",
+        permission: "animal.view",
+      },
+      {
+        href: "/admin/animals/health",
+        labelKey: "admin.nav.animalHealth",
+        description: "Log checkups, treatments, and overdue vaccines",
+        icon: "health",
+        permission: "animal.view",
+      },
+      {
+        href: "/admin/animals/reproduction",
+        labelKey: "admin.nav.reproduction",
+        description: "Track heat, breeding, pregnancy, and births",
+        icon: "reproduction",
+        permission: "animal.view",
+      },
+      {
+        href: "/admin/qr-scan",
+        labelKey: "admin.nav.qrScan",
+        description: "Scan an animal QR tag to open its record",
+        icon: "animals",
+        permission: "animal.view",
+      },
+    ],
+  },
+  {
+    titleKey: "admin.nav.operations",
+    items: [
+      {
+        href: "/admin/feed",
+        labelKey: "admin.nav.feed",
+        description: "Track daily feed given to animals and farms",
+        icon: "feed",
+        permission: "feed.view",
+      },
+      {
+        href: "/admin/milk",
+        labelKey: "admin.nav.milk",
+        description: "Record morning and evening milk production",
+        icon: "milk",
+        permission: "milk.view",
+      },
+      {
+        href: "/admin/visits",
+        labelKey: "admin.nav.visits",
+        description: "Record and review staff farm visits",
+        icon: "visits",
+        permission: "visit.view",
+      },
+      {
+        href: "/admin/followups",
+        labelKey: "admin.nav.followups",
+        description: "Track follow-up tasks and checkups",
+        icon: "followups",
+        permission: "followup.view",
+      },
+    ],
+  },
+  {
+    titleKey: "admin.nav.engagement",
+    items: [
+      {
+        href: "/admin/loyalty",
+        labelKey: "admin.nav.loyalty",
+        icon: "loyalty",
+        permission: "loyalty.view",
+      },
+      {
+        href: "/admin/support",
+        labelKey: "admin.nav.support",
+        icon: "support",
+        permission: "support.view",
+      },
+      {
+        href: "/admin/notifications",
+        labelKey: "admin.nav.notifications",
+        icon: "notifications",
+      },
+    ],
+  },
+  {
+    titleKey: "admin.nav.dataReports",
+    items: [
+      {
+        href: "/admin/reports",
+        labelKey: "admin.nav.reports",
+        icon: "reports",
+        permission: "report.company_overview.view",
+      },
+      {
+        href: "/admin/analytics",
+        labelKey: "admin.nav.analytics",
+        icon: "analytics",
+        permission: "report.company_overview.view",
+      },
+      {
+        href: "/admin/data-quality",
+        labelKey: "admin.nav.dataQuality",
+        icon: "quality",
+        permission: "data.quality.view",
+      },
+    ],
+  },
+  {
+    titleKey: "admin.nav.ai",
+    items: [
+      {
+        href: "/admin/ai",
+        labelKey: "admin.nav.aiDashboard",
+        description: "AI usage, quality and escalation summary",
+        icon: "ai",
+        permission: "ai.dashboard.view",
+      },
+      {
+        href: "/admin/ai/conversations",
+        labelKey: "admin.nav.aiConversations",
+        description: "Voice sessions and their transcripts",
+        icon: "aiChat",
+        permission: "ai.conversations.view",
+      },
+      {
+        href: "/admin/ai/knowledge",
+        labelKey: "admin.nav.aiKnowledge",
+        description: "Approved answers the assistant may use",
+        icon: "aiKnowledge",
+        permission: "ai.knowledge.view",
+      },
+      {
+        href: "/admin/ai/escalations",
+        labelKey: "admin.nav.aiEscalations",
+        description: "Questions the assistant could not answer",
+        icon: "aiEscalations",
+        permission: "ai.escalations.manage",
+      },
+      {
+        href: "/admin/ai/usage",
+        labelKey: "admin.nav.aiUsage",
+        description: "Measured usage, estimated cost and alerts",
+        icon: "aiUsage",
+        permission: "ai.costs.view",
+      },
+      {
+        href: "/admin/ai/limits",
+        labelKey: "admin.nav.aiLimits",
+        description: "Interaction and spend caps",
+        icon: "aiLimits",
+        permission: "ai.limits.manage",
+      },
+      {
+        href: "/admin/ai/settings",
+        labelKey: "admin.nav.aiConfig",
+        description: "Which assistant agent is live",
+        icon: "aiConfig",
+        permission: "ai.config.manage",
+      },
+    ],
+  },
+  {
+    titleKey: "admin.nav.administration",
+    items: [
+      {
+        href: "/admin/users",
+        labelKey: "admin.nav.users",
+        icon: "users",
+        permission: "user.view",
+      },
+      {
+        href: "/admin/roles",
+        labelKey: "admin.nav.roles",
+        icon: "roles",
+        permission: "user.view",
+      },
+      {
+        href: "/admin/privacy",
+        labelKey: "admin.nav.consentPrivacy",
+        icon: "privacy",
+        permission: "consent.view",
+      },
+      {
+        href: "/admin/activity-log",
+        labelKey: "admin.nav.activityLog",
+        icon: "activity",
+        permission: "audit.view",
+      },
+      {
+        href: "/admin/settings",
+        labelKey: "admin.nav.settings",
+        icon: "settings",
+        permission: ["role.manage", "user.manage"],
+      },
+    ],
+  },
+];
+
+/** Admin-area alias of the shared permission check. */
+export function hasAdminPermission(
+  roles: readonly string[],
+  permissions: readonly string[],
+  permission: string | readonly string[],
+): boolean {
+  return hasPermission(roles, permissions, permission);
+}
+
+/** Keeps only sections that still have a destination this user may see. */
+export function visibleAdminNavigation(
+  roles: readonly string[],
+  permissions: readonly string[],
+): AdminNavigationSection[] {
+  return adminNavigation
+    .map((section) => ({
+      ...section,
+      items: section.items.filter(
+        (item) =>
+          !item.permission || hasAdminPermission(roles, permissions, item.permission),
+      ),
+    }))
+    .filter((section) => section.items.length > 0);
+}
+
+/**
+ * Finds the implemented destination used by breadcrumbs for a pathname. The
+ * longest href wins so `/admin/farmers/123` resolves to Farmers rather than
+ * the dashboard root.
+ */
+export function findAdminNavigationItem(
+  pathname: string,
+): { section: AdminNavigationSection; item: AdminNavigationItem } | null {
+  let best: {
+    section: AdminNavigationSection;
+    item: AdminNavigationItem & { href: string };
+  } | null = null;
+
+  for (const section of adminNavigation) {
+    for (const item of section.items) {
+      if (!item.href) continue;
+
+      const isExact = pathname === item.href;
+      // The dashboard root is only a breadcrumb for `/admin` itself. Planned
+      // previews such as `/admin/animals` must not resolve through the root.
+      const isChild = item.href !== "/admin" && pathname.startsWith(`${item.href}/`);
+
+      if ((isExact || isChild) && (!best || item.href.length > best.item.href.length)) {
+        best = { section, item: { ...item, href: item.href } };
+      }
+    }
+  }
+
+  return best;
+}

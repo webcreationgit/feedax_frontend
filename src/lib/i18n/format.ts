@@ -1,0 +1,123 @@
+import {
+  convertAdToBs,
+  formatBsDate,
+  toNepaliDigits,
+  type DateCalendarMode,
+} from "@/lib/i18n/bs-date";
+import type { Locale } from "@/lib/i18n/config";
+
+const AD_MONTHS_NE = [
+  "जनवरी",
+  "फेब्रुअरी",
+  "मार्च",
+  "अप्रिल",
+  "मे",
+  "जुन",
+  "जुलाई",
+  "अगस्ट",
+  "सेप्टेम्बर",
+  "अक्टोबर",
+  "नोभेम्बर",
+  "डिसेम्बर",
+] as const;
+
+/** Business dates are stored as YYYY-MM-DD and must not shift by timezone. */
+const businessDatePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function formatNumber(
+  value: number,
+  locale: Locale,
+  options?: Intl.NumberFormatOptions,
+): string {
+  const formatted = new Intl.NumberFormat("en-GB", options).format(value);
+  return locale === "ne" ? toNepaliDigits(formatted) : formatted;
+}
+
+/**
+ * Format NPR amounts cleanly for Nepali and English users without decimal clutter
+ * unless decimals are present.
+ */
+export function formatCurrency(value: number, locale: Locale): string {
+  const formatted = formatNumber(value, locale, {
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+
+  return locale === "ne" ? `रु. ${formatted}` : `NPR ${formatted}`;
+}
+
+/**
+ * Formats an ISO timestamp for display. The caller decides the locale; the
+ * stored value is never changed and Bikram Sambat conversion is not performed.
+ */
+export function formatDateTime(
+  value: string | Date,
+  locale: Locale,
+  options: Intl.DateTimeFormatOptions = {
+    dateStyle: "medium",
+    timeStyle: "short",
+  },
+): string {
+  const date = value instanceof Date ? value : new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  const enFormatted = new Intl.DateTimeFormat("en-GB", options).format(date);
+  return locale === "ne" ? toNepaliDigits(enFormatted) : enFormatted;
+}
+
+/**
+ * Formats a YYYY-MM-DD business date without timezone drift. Non-date values
+ * fall back to timestamp formatting. Bikram Sambat display is a later
+ * application-layer decision, not a presentational guess.
+ */
+export function formatBusinessDate(
+  value: string | Date,
+  locale: Locale,
+  options: Intl.DateTimeFormatOptions = { dateStyle: "medium" },
+): string {
+  if (value instanceof Date) {
+    return formatDateTime(value, locale, options);
+  }
+
+  const match = businessDatePattern.exec(value);
+
+  if (!match) {
+    return formatDateTime(value, locale, options);
+  }
+
+  const [, year, month, day] = match;
+  if (locale === "ne") {
+    const monthName = AD_MONTHS_NE[Number(month) - 1] ?? month;
+    return `${toNepaliDigits(year)} ${monthName} ${toNepaliDigits(Number(day))}`;
+  }
+
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+
+  return new Intl.DateTimeFormat("en-GB", {
+    ...options,
+    timeZone: "UTC",
+  }).format(date);
+}
+
+export function formatDateByCalendar(
+  value: string | Date,
+  locale: Locale,
+  mode: DateCalendarMode = "ad",
+  options: Intl.DateTimeFormatOptions = { dateStyle: "medium" },
+): string {
+  const adFormatted = formatBusinessDate(value, locale, options);
+  if (mode === "ad") return adFormatted;
+
+  const iso =
+    value instanceof Date
+      ? value.toISOString().slice(0, 10)
+      : value.slice(0, 10);
+  const bs = convertAdToBs(iso);
+  if (!bs) return adFormatted;
+
+  const bsFormatted = formatBsDate(bs, locale);
+  if (mode === "bs") return bsFormatted;
+
+  return `${bsFormatted} (${adFormatted})`;
+}

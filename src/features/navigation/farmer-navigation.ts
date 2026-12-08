@@ -1,0 +1,114 @@
+import type { TranslationKey } from "@/lib/i18n";
+
+export type FarmerNavIcon =
+  | "dashboard"
+  | "profile"
+  | "farms"
+  | "animals"
+  | "milk"
+  | "feed"
+  | "health"
+  | "reproduction"
+  | "notifications"
+  | "reminders"
+  | "visits"
+  | "help"
+  | "feedback"
+  | "settings"
+  | "logout";
+
+export interface FarmerNavigationItem {
+  labelKey: TranslationKey;
+  icon: FarmerNavIcon;
+  /** No href means the page is not implemented yet and renders disabled. */
+  href?: string;
+  /** Navigation previews never link to an unfinished page. */
+  planned?: boolean;
+  /** Client-side action rendered as a button instead of a link. */
+  action?: "logout";
+}
+
+export interface FarmerNavigationSection {
+  titleKey: TranslationKey;
+  items: readonly FarmerNavigationItem[];
+}
+
+/**
+ * Farmer panel navigation. Every href must resolve to a real route: unfinished
+ * destinations are listed as disabled "Soon" rows so the panel never links to a
+ * 404. Laravel still authorizes every request; this only decides what is shown.
+ */
+export const farmerNavigation: readonly FarmerNavigationSection[] = [
+  {
+    titleKey: "farmer.nav.myFarm",
+    items: [
+      { href: "/farmer/assistant", labelKey: "farmer.nav.assistant", icon: "help" },
+      { href: "/farmer/farms", labelKey: "farmer.nav.farms", icon: "farms" },
+      { href: "/farmer/animals", labelKey: "farmer.nav.animals", icon: "animals" },
+    ],
+  },
+  {
+    titleKey: "farmer.nav.activities",
+    items: [
+      { href: "/farmer/milk", labelKey: "farmer.nav.milk", icon: "milk" },
+      { href: "/farmer/feed", labelKey: "farmer.nav.feed", icon: "feed" },
+      { href: "/farmer/health", labelKey: "farmer.nav.health", icon: "health" },
+      {
+        href: "/farmer/reproduction",
+        labelKey: "farmer.nav.reproduction",
+        icon: "reproduction",
+      },
+    ],
+  },
+  {
+    titleKey: "farmer.nav.updates",
+    items: [
+      { href: "/farmer/notifications", labelKey: "farmer.nav.notifications", icon: "notifications" },
+    ],
+  },
+  {
+    titleKey: "farmer.nav.support",
+    items: [
+      { href: "/farmer/support", labelKey: "farmer.nav.help", icon: "help" },
+    ],
+  },
+  {
+    titleKey: "farmer.nav.account",
+    items: [{ href: "/farmer/profile", labelKey: "farmer.nav.profile", icon: "profile" }],
+  },
+];
+
+/** The four fixed primary destinations of the mobile bottom bar. */
+export const farmerBottomNavigation: readonly {
+  href: string;
+  labelKey: TranslationKey;
+  icon: FarmerNavIcon;
+}[] = [
+  { href: "/farmer/farms", labelKey: "farmer.nav.farms", icon: "farms" },
+  { href: "/farmer/animals", labelKey: "farmer.nav.animals", icon: "animals" },
+  { href: "/farmer/milk", labelKey: "farmer.nav.milk", icon: "milk" },
+  { href: "/farmer/feed", labelKey: "farmer.nav.feed", icon: "feed" },
+];
+
+/** Destinations offered by the mobile "More" sheet, in display order. */
+export const farmerMoreNavigation: readonly FarmerNavigationItem[] = [
+  { href: "/farmer/health", labelKey: "farmer.nav.health", icon: "health" },
+  {
+    href: "/farmer/reproduction",
+    labelKey: "farmer.nav.reproduction",
+    icon: "reproduction",
+  },
+  { href: "/farmer/notifications", labelKey: "farmer.nav.notifications", icon: "notifications" },
+  { href: "/farmer/support", labelKey: "farmer.nav.support", icon: "help" },
+  { href: "/farmer/profile", labelKey: "farmer.nav.profile", icon: "profile" },
+];
+
+/** True when the current route belongs to the "More" sheet instead of the four tabs. */
+export function isFarmerMoreActive(
+  pathname: string,
+  isActiveRoute: (pathname: string, href: string) => boolean,
+): boolean {
+  return farmerMoreNavigation.some(
+    (item) => item.href !== undefined && isActiveRoute(pathname, item.href),
+  );
+}
