@@ -1,11 +1,5 @@
-import { AiSectionSkeleton } from "@/features/admin/ai/ai-ui";
+import { PageLoading } from "@/components/common/page-loading";
 
-export default function Loading() {
-  return (
-    <AiSectionSkeleton
-      title="Transcript"
-      description="Loading the recorded conversation."
-      cards={1}
-    />
-  );
+export default function RouteLoading() {
+  return <PageLoading />;
 }

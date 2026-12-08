@@ -15,6 +15,7 @@ import { AUTH_DEVICE_NAME } from "./constants";
 import { CSRF_COOKIE_NAME } from "./csrf";
 import { safeNextPath } from "./redirects";
 import { canAccessPath, getHomePath } from "./roles";
+import { invalidateSessionMemo } from "./session";
 import type { AuthenticatedResponse, TwoFactorChallengeResponse } from "./types";
 
 interface LaravelAuthData {
@@ -305,6 +306,7 @@ export async function logoutHandler(request: NextRequest): Promise<NextResponse>
   if (rejected) return rejected;
 
   const token = readSessionToken(request);
+  invalidateSessionMemo(token);
 
   if (token) {
     try {
