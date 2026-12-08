@@ -41,6 +41,7 @@ interface FormState {
   districtId: string;
   municipalityId: string;
   wardId: string;
+  wardNumber: string;
   village: string;
   consent: boolean;
   code: string;
@@ -56,6 +57,7 @@ const initialState: FormState = {
   districtId: "",
   municipalityId: "",
   wardId: "",
+  wardNumber: "",
   village: "",
   consent: false,
   code: "",
@@ -125,7 +127,7 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
 
   async function changeProvince(value: string) {
     update("provinceId", value);
-    setForm((current) => ({ ...current, districtId: "", municipalityId: "", wardId: "" }));
+    setForm((current) => ({ ...current, districtId: "", municipalityId: "", wardId: "", wardNumber: "" }));
     setDistricts([]);
     setMunicipalities([]);
     setWards([]);
@@ -135,7 +137,7 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
 
   async function changeDistrict(value: string) {
     update("districtId", value);
-    setForm((current) => ({ ...current, municipalityId: "", wardId: "" }));
+    setForm((current) => ({ ...current, municipalityId: "", wardId: "", wardNumber: "" }));
     setMunicipalities([]);
     setWards([]);
 
@@ -144,7 +146,7 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
 
   async function changeMunicipality(value: string) {
     update("municipalityId", value);
-    setForm((current) => ({ ...current, wardId: "" }));
+    setForm((current) => ({ ...current, wardId: "", wardNumber: "" }));
     setWards([]);
 
     if (value) setWards(await fetchRegions("ward", value));
@@ -239,6 +241,7 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
           district_id: Number(form.districtId),
           municipality_id: Number(form.municipalityId),
           ...(form.wardId ? { ward_id: Number(form.wardId) } : {}),
+          ...(form.wardNumber ? { ward_number: Number(form.wardNumber) } : {}),
           ...(form.village.trim() ? { village: form.village.trim() } : {}),
         },
       });
@@ -449,20 +452,37 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
                   </FormField>
 
                   <FormField label={t("register.ward")} htmlFor="reg-ward">
-                    <select
-                      id="reg-ward"
-                      value={form.wardId}
-                      onChange={(event) => update("wardId", event.target.value)}
-                      disabled={!form.municipalityId}
-                      className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm disabled:opacity-60"
-                    >
-                      <option value="">{t("register.select")}</option>
-                      {wards.map((region) => (
-                        <option key={region.id} value={region.id}>
-                          {regionLabel(region)}
-                        </option>
-                      ))}
-                    </select>
+                    {wards.length > 0 ? (
+                      <select
+                        id="reg-ward"
+                        value={form.wardId}
+                        onChange={(event) => update("wardId", event.target.value)}
+                        disabled={!form.municipalityId}
+                        className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm disabled:opacity-60"
+                      >
+                        <option value="">{t("register.select")}</option>
+                        {wards.map((region) => (
+                          <option key={region.id} value={region.id}>
+                            {regionLabel(region)}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <select
+                        id="reg-ward"
+                        value={form.wardNumber}
+                        onChange={(event) => update("wardNumber", event.target.value)}
+                        disabled={!form.municipalityId}
+                        className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm disabled:opacity-60"
+                      >
+                        <option value="">{t("register.select")}</option>
+                        {Array.from({ length: 35 }, (_, index) => index + 1).map((num) => (
+                          <option key={num} value={num}>
+                            {locale === "ne" ? `वडा ${num}` : `Ward ${num}`}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </FormField>
 
                   <FormField label={t("register.village")} htmlFor="reg-village">
