@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { createFarmAction, updateFarmAction } from "@/features/admin/farms/actions";
 import { RegionPicker } from "@/features/admin/farmers/region-picker";
+import type { ShedEnvironmentOption } from "@/features/admin/feedback-data";
 import type {
   AdminActionResult,
   AdminFarmDetail,
@@ -26,16 +27,28 @@ import { useTranslation } from "@/hooks/use-translation";
 const farmTypes = ["dairy", "mixed", "calf_rearing", "other"] as const;
 const farmStatuses = ["active", "inactive"] as const;
 
+export interface FarmerProfileFarmDefaults {
+  fullName: string;
+  mobile: string;
+  regionId: number | null;
+  wardNumber: number | null;
+  village: string | null;
+}
+
 export function FarmerFarmForm({
   mode,
   farm,
   regions = [],
+  shedEnvironments = [],
+  profileDefaults,
 }: {
   mode: "create" | "edit";
   farm?: AdminFarmDetail;
   regions?: AdminRegion[];
+  shedEnvironments?: ShedEnvironmentOption[];
+  profileDefaults?: FarmerProfileFarmDefaults;
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const router = useRouter();
   const toast = useToast();
   const [isNavigating, startTransition] = useTransition();
@@ -132,6 +145,25 @@ export function FarmerFarmForm({
             </FormField>
 
             <FormField
+              label={locale === "ne" ? "शेड वातावरण" : "Shed environment"}
+              htmlFor="shed_environment_id"
+              error={state?.errors?.shed_environment_id?.[0]}
+            >
+              <Select
+                id="shed_environment_id"
+                name="shed_environment_id"
+                defaultValue={farm?.shed_environment_id ? String(farm.shed_environment_id) : ""}
+              >
+                <option value="">{locale === "ne" ? "छान्नुहोस् (वैकल्पिक)" : "Select (optional)"}</option>
+                {shedEnvironments.map((env) => (
+                  <option key={env.id} value={env.id}>
+                    {locale === "ne" ? env.name_ne : (env.name_en ?? env.name_ne)}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+
+            <FormField
               label={t("farmer.farms.status")}
               htmlFor="farm_status"
               error={state?.errors?.farm_status?.[0]}
@@ -151,7 +183,16 @@ export function FarmerFarmForm({
           </div>
 
           <div className="space-y-4 border-t border-line pt-4">
-            <h2 className="text-sm font-bold text-ink">{t("farmer.farms.location")}</h2>
+            <div className="space-y-0.5">
+              <h2 className="text-sm font-bold text-ink">{t("farmer.farms.location")}</h2>
+              {mode === "create" && (profileDefaults?.regionId || profileDefaults?.village) && (
+                <p className="text-xs text-brand-700">
+                  {locale === "ne"
+                    ? "तपाईंको प्रोफाइल ठेगाना स्वतः भरिएको छ। फार्म अर्कै स्थानमा भए परिमार्जन गर्नुहोस्।"
+                    : "Pre-filled from your profile address. Edit below if your farm is at a different location."}
+                </p>
+              )}
+            </div>
             <FormField
               label={t("farmer.farms.village")}
               htmlFor="tole_or_village"
@@ -160,7 +201,7 @@ export function FarmerFarmForm({
               <Input
                 id="tole_or_village"
                 name="tole_or_village"
-                defaultValue={farm?.address?.tole_or_village ?? ""}
+                defaultValue={farm?.address?.tole_or_village ?? profileDefaults?.village ?? ""}
               />
             </FormField>
             {regions.length > 0 && (
@@ -168,8 +209,8 @@ export function FarmerFarmForm({
                 regions={regions}
                 name="region_id"
                 wardName="ward_number"
-                defaultRegionId={farm?.address?.region?.id ?? null}
-                defaultWardNumber={farm?.address?.ward_number ?? null}
+                defaultRegionId={farm?.address?.region?.id ?? profileDefaults?.regionId ?? null}
+                defaultWardNumber={farm?.address?.ward_number ?? profileDefaults?.wardNumber ?? null}
                 error={state?.errors?.["address.region_id"]?.[0]}
               />
             )}
@@ -184,7 +225,7 @@ export function FarmerFarmForm({
               <Input
                 id="contact_person"
                 name="contact_person"
-                defaultValue={farm?.contact_person ?? ""}
+                defaultValue={farm?.contact_person ?? profileDefaults?.fullName ?? ""}
               />
             </FormField>
             <FormField
@@ -197,7 +238,7 @@ export function FarmerFarmForm({
                 name="contact_phone"
                 inputMode="tel"
                 dir="ltr"
-                defaultValue={farm?.contact_phone ?? ""}
+                defaultValue={farm?.contact_phone ?? profileDefaults?.mobile ?? ""}
               />
             </FormField>
           </div>

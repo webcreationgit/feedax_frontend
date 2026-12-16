@@ -12,6 +12,7 @@ import type {
   AdminFeedOverviewSummary,
   AdminFeedProduct,
   AdminFeedRecord,
+  AdminFeedSupplementUsage,
   AdminMeasurementUnit,
 } from "./types";
 
@@ -19,11 +20,12 @@ const PAGE_SIZE = 20;
 
 export function loadFeedProducts(
   filters: AdminFeedFilters,
+  perPage = PAGE_SIZE,
 ): Promise<AdminListResult<AdminFeedProduct>> {
   const query = queryString({
     q: filters.q,
     page: filters.page,
-    per_page: PAGE_SIZE,
+    per_page: perPage,
   });
   return loadAdminList<AdminFeedProduct>(`/feed-products?${query}`);
 }
@@ -53,14 +55,18 @@ export function loadFarmFeedRecords(
 export async function loadFeedOverview(filters: AdminFeedFilters): Promise<{
   summary: AdminFeedOverviewSummary | null;
   records: AdminListResult<AdminFeedRecord>;
+  healthSupplements: AdminFeedSupplementUsage[];
 }> {
   const token = await getSessionToken();
-  if (!token) return { summary: null, records: { status: "forbidden" } };
+  if (!token) {
+    return { summary: null, records: { status: "forbidden" }, healthSupplements: [] };
+  }
 
   const query = queryString({
     farmer_code: filters.farmerCode,
     farm_code: filters.farmCode,
     animal_code: filters.animalCode,
+    category_group: filters.categoryGroup,
     ongoing: filters.ongoing,
     q: filters.q,
     page: filters.page,
@@ -71,6 +77,7 @@ export async function loadFeedOverview(filters: AdminFeedFilters): Promise<{
     const { data, meta } = await callLaravel<{
       summary?: AdminFeedOverviewSummary;
       records?: AdminFeedRecord[];
+      health_supplements?: AdminFeedSupplementUsage[];
     }>(`/feed-records?${query}`, { token });
 
     const rows = Array.isArray(data?.records) ? data.records : [];
@@ -83,11 +90,12 @@ export async function loadFeedOverview(filters: AdminFeedFilters): Promise<{
         page: meta?.current_page ?? 1,
         lastPage: meta?.last_page ?? 1,
       },
+      healthSupplements: Array.isArray(data?.health_supplements) ? data.health_supplements : [],
     };
   } catch (error) {
     if (error instanceof LaravelError && error.status === 403) {
-      return { summary: null, records: { status: "forbidden" } };
+      return { summary: null, records: { status: "forbidden" }, healthSupplements: [] };
     }
-    return { summary: null, records: { status: "unavailable" } };
+    return { summary: null, records: { status: "unavailable" }, healthSupplements: [] };
   }
 }

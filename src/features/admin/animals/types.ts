@@ -91,6 +91,10 @@ export interface AdminHealthRecord {
   } | null;
   record_date: string | null;
   health_category: string | null;
+  record_kind?: string | null;
+  feed_product?: { id: number; product_name: string; product_name_ne?: string | null; approved_usage?: string | null } | null;
+  quantity?: number | null;
+  measurement_unit?: { id: number; unit_symbol: string } | null;
   health_status?: string | null;
   symptoms_observed: string | null;
   diagnosis: string | null;

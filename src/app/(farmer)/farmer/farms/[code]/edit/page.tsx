@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { loadShedEnvironments } from "@/features/admin/feedback-data";
 import { loadFarmDetail } from "@/features/admin/farms/data";
 import { loadRegions } from "@/features/admin/farmers/data";
 import { FarmerFarmForm } from "@/features/farmer/farmer-farm-form";
@@ -21,8 +22,8 @@ export default async function FarmerFarmEditPage({
   const { code } = await params;
   await requireRole("farmer", `/farmer/farms/${code}/edit`);
 
-  const [farm, regions] = await Promise.all([loadFarmDetail(code), loadRegions()]);
+  const [farm, regions, shedEnvironments] = await Promise.all([loadFarmDetail(code), loadRegions(), loadShedEnvironments()]);
   if (!farm) notFound();
 
-  return <FarmerFarmForm mode="edit" farm={farm} regions={regions} />;
+  return <FarmerFarmForm mode="edit" farm={farm} regions={regions} shedEnvironments={shedEnvironments} />;
 }

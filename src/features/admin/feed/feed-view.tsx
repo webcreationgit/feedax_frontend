@@ -6,8 +6,9 @@ import { useActionState, useState, useTransition } from "react";
 
 import { FarmerFarmAnimalPicker } from "@/components/common/farmer-farm-animal-picker";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { TabStrip } from "@/components/ui/tabs";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { DataTableColumn } from "@/components/ui/data-table";
 import { DataTable } from "@/components/ui/data-table";
@@ -32,13 +33,11 @@ import type { DisplayRuntimeSettings } from "@/features/admin/settings/types";
 import type { AdminActionResult, AdminListResult } from "@/features/admin/types";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatBusinessDate, formatNumber } from "@/lib/i18n/format";
-import { cn } from "@/utils/cn";
 
 import {
   createBrandAction,
   createFeedCategoryAction,
   createFeedProductAction,
-  createFeedRecordAction,
   deleteFeedRecordAction,
   endFeedRecordAction,
   updateBrandAction,
@@ -53,6 +52,7 @@ import type {
   AdminFeedOverviewSummary,
   AdminFeedProduct,
   AdminFeedRecord,
+  AdminFeedSupplementUsage,
   AdminMeasurementUnit,
 } from "./types";
 
@@ -69,7 +69,6 @@ const categoryKinds = [
 type FeedTabKey =
   | "dashboard"
   | "records"
-  | "add"
   | "history"
   | "products"
   | "categories"
@@ -82,7 +81,6 @@ export function FeedManagementView({
   brands = [],
   units,
   pickerOptions,
-  farmGroups = [],
   selectedFarmerCode = "",
   selectedFarmCode = "",
   selectedAnimalCode = "",
@@ -90,12 +88,12 @@ export function FeedManagementView({
   initialTab = "",
   overviewSummary = null,
   recordsResult = null,
+  healthSupplements = [],
   filters,
   query,
   basePath = "/admin/feed",
   allowCatalogManage = true,
   canWrite = true,
-  displaySettings = null,
 }: {
   productsResult: AdminListResult<AdminFeedProduct>;
   categories: AdminFeedCategory[];
@@ -110,6 +108,7 @@ export function FeedManagementView({
   initialTab?: string;
   overviewSummary?: AdminFeedOverviewSummary | null;
   recordsResult?: AdminListResult<AdminFeedRecord> | null;
+  healthSupplements?: AdminFeedSupplementUsage[];
   filters: AdminFeedFilters;
   query: Record<string, string>;
   basePath?: string;
@@ -125,43 +124,22 @@ export function FeedManagementView({
     handleSubmit,
   } = useSoftFilterNavigation(basePath);
 
-  const allowCustomLocalFeed = displaySettings?.feed_allow_custom_local ?? true;
-  const defaultUnitId =
-    displaySettings?.feed_default_unit_id &&
-    units.some((u) => u.id === displaySettings.feed_default_unit_id)
-      ? String(displaySettings.feed_default_unit_id)
-      : units[0]
-        ? String(units[0].id)
-        : "";
-  const defaultPeriod = displaySettings?.feed_default_period ?? "per_feeding";
-  const defaultMealsPerDay = String(displaySettings?.feed_default_meals_per_day ?? 2);
-
   const hasRecordFilter = Boolean(
-    selectedFarmerCode || selectedFarmCode || selectedAnimalCode || ongoingFilter,
+    selectedFarmerCode ||
+      selectedFarmCode ||
+      selectedAnimalCode ||
+      filters.categoryGroup ||
+      ongoingFilter,
   );
   const resolvedInitialTab: FeedTabKey =
     initialTab === "history"
       ? "history"
-      : initialTab === "add"
-        ? "add"
-        : initialTab === "records" || hasRecordFilter
-          ? "records"
-          : "dashboard";
+      : initialTab === "records" || hasRecordFilter
+        ? "records"
+        : "dashboard";
 
   const [tab, setTab] = useState<FeedTabKey>(resolvedInitialTab);
   const [showCreate, setShowCreate] = useState(false);
-  const [usageScope, setUsageScope] = useState<"farm" | "animal" | "group">(
-    selectedAnimalCode ? "animal" : "animal",
-  );
-  const [selectedProductId, setSelectedProductId] = useState(
-    !allowCustomLocalFeed && productsResult.status === "ok" && productsResult.rows[0]
-      ? String(productsResult.rows[0].id)
-      : "",
-  );
-  const [qtyInput, setQtyInput] = useState("2");
-  const [qtyPeriod, setQtyPeriod] = useState<"per_day" | "per_feeding">(defaultPeriod);
-  const [feedsPerDayInput, setFeedsPerDayInput] = useState(defaultMealsPerDay);
-  const [selectedUnitId, setSelectedUnitId] = useState(defaultUnitId);
   const [viewingRecord, setViewingRecord] = useState<AdminFeedRecord | null>(null);
   const [editingProduct, setEditingProduct] = useState<AdminFeedProduct | null>(null);
   const [editingCategory, setEditingCategory] = useState<AdminFeedCategory | null>(null);
@@ -200,11 +178,6 @@ export function FeedManagementView({
 
   const [brandState, brandAction, brandPending] = useActionState(
     wrapCreateAction(createBrandAction),
-    null,
-  );
-
-  const [recordState, recordAction, recordPending] = useActionState(
-    wrapCreateAction(createFeedRecordAction),
     null,
   );
 
@@ -318,12 +291,6 @@ export function FeedManagementView({
     });
   };
 
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const parsedQty = Number(qtyInput) || 0;
-  const parsedFreq = Number(feedsPerDayInput) || 1;
-  const previewDailyTotal =
-    qtyPeriod === "per_feeding" ? parsedQty * parsedFreq : parsedQty;
-  const pickedUnit = units.find((u) => String(u.id) === selectedUnitId);
   const feedRows = recordsResult?.status === "ok" ? recordsResult.rows : [];
   const historyComparisonMap = new Map<
     string,
@@ -711,29 +678,28 @@ export function FeedManagementView({
     },
   ];
 
-  const feedTabs: ReadonlyArray<readonly [FeedTabKey, string]> = canWrite
-    ? [
-        ["dashboard", "Feed Dashboard"],
-        ["records", "Feed Records"],
-        ["add", "Add Feed Record"],
-        ["history", "Feed History"],
-      ]
-    : [
-        ["dashboard", "Feed Dashboard"],
-        ["records", "Feed Records"],
-        ["history", "Feed History"],
-      ];
+  const feedTabs: ReadonlyArray<readonly [FeedTabKey, string]> = [
+    ["dashboard", "Feed Dashboard"],
+    ["records", "Feed Records"],
+    ["history", "Feed History"],
+  ];
 
-  const tabItems = allowCatalogManage
-    ? ([
-        ...feedTabs,
-        ["products", t("admin.feed.tabProducts")],
-        ["products", t("admin.feed.tabProducts")],
-        ["categories", `${t("admin.feed.tabCategories")} (${categories.length})`],
-        ["brands", `Brands (${brands.length})`],
-        ["units", `${t("admin.feed.tabUnits")} (${units.length})`],
-      ] as const)
-          : ([...feedTabs, ["products", t("admin.feed.tabProducts")]] as const);
+  const tabItems: ReadonlyArray<{ id: FeedTabKey; label: string }> = [
+    ...feedTabs.map(([id, label]) => ({ id, label })),
+    ...(allowCatalogManage
+      ? [{ id: "units" as FeedTabKey, label: `${t("admin.feed.tabUnits")} (${units.length})` }]
+      : []),
+  ];
+
+  const createRecordHref = (() => {
+    const params = new URLSearchParams();
+    if (selectedFarmerCode) params.set("farmer", selectedFarmerCode);
+    if (selectedFarmCode) params.set("farm", selectedFarmCode);
+    if (selectedAnimalCode) params.set("animal", selectedAnimalCode);
+    if (filters.categoryGroup) params.set("category", filters.categoryGroup);
+    const qs = params.toString();
+    return qs ? `${basePath}/create?${qs}` : `${basePath}/create`;
+  })();
 
   return (
     <div className="space-y-4 font-['Nunito',sans-serif]">
@@ -749,37 +715,30 @@ export function FeedManagementView({
           <p className="text-xs text-muted">{t("admin.feed.description")}</p>
         </div>
 
-        {((canWrite &&
-          (tab === "dashboard" || tab === "records" || tab === "history")) ||
-          (allowCatalogManage &&
-            tab !== "units" &&
-            tab !== "add" &&
-            tab !== "dashboard" &&
-            tab !== "records" &&
-            tab !== "history")) && (
+        {canWrite && (tab === "dashboard" || tab === "records" || tab === "history" || tab === "units") ? (
           <Tooltip content="Add a new daily feeding record">
-            <Button
-              type="button"
-              onClick={() => {
-                if (tab === "dashboard" || tab === "records" || tab === "history") {
-                  setTab("add");
-                } else {
-                  setShowCreate((prev) => !prev);
-                }
-              }}
-              className="bg-brand-600 text-white hover:bg-brand-700"
+            <Link
+              href={createRecordHref}
+              className={buttonStyles({ className: "bg-brand-800 text-white hover:bg-brand-900" })}
             >
               <Plus className="mr-1.5 size-4" />
-              {tab === "dashboard" || tab === "records" || tab === "history"
-                ? "Add Feed Record"
-                : tab === "products"
-                  ? t("admin.feed.newProduct")
-                  : tab === "categories"
-                    ? t("admin.feed.newCategory")
-                    : "New Brand"}
-            </Button>
+              Add Feed Record
+            </Link>
           </Tooltip>
-        )}
+        ) : allowCatalogManage && tab !== "units" ? (
+          <Button
+            type="button"
+            onClick={() => setShowCreate((prev) => !prev)}
+            className="bg-brand-800 text-white hover:bg-brand-900"
+          >
+            <Plus className="mr-1.5 size-4" />
+            {tab === "products"
+              ? t("admin.feed.newProduct")
+              : tab === "categories"
+                ? t("admin.feed.newCategory")
+                : "New Brand"}
+          </Button>
+        ) : null}
       </div>
 
       {feedback && (
@@ -825,25 +784,34 @@ export function FeedManagementView({
         </Card>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-line pb-2">
-        {tabItems.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => {
-              setTab(key);
-              setShowCreate(false);
-            }}
-            className={cn(
-              "cursor-pointer rounded-control px-3 py-1.5 text-sm font-medium transition-colors",
-              tab === key
-                ? "bg-brand-50 text-brand-600"
-                : "text-muted hover:bg-canvas hover:text-ink",
-            )}
-          >
-            {label}
-          </button>
-        ))}
+      <TabStrip
+        ariaLabel={t("admin.feed.title")}
+        items={tabItems}
+        value={tab}
+        onChange={(next) => {
+          setTab(next);
+          setShowCreate(false);
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Link
+          href="/admin/feed/catalog"
+          className="rounded-control border border-brand-800 bg-surface px-3 py-1.5 text-sm font-bold text-brand-800 hover:bg-brand-50"
+        >
+          Product Catalog
+        </Link>
+        <Link
+          href="/admin/feed/catalog#brands"
+          className="rounded-control border border-brand-800 bg-surface px-3 py-1.5 text-sm font-bold text-brand-800 hover:bg-brand-50"
+        >
+          Brands ({brands.length})
+        </Link>
+        <Link
+          href="/admin/feed/catalog#categories"
+          className="rounded-control border border-brand-800 bg-surface px-3 py-1.5 text-sm font-bold text-brand-800 hover:bg-brand-50"
+        >
+          Categories ({categories.length})
+        </Link>
       </div>
 
       {tab === "dashboard" && (
@@ -864,7 +832,7 @@ export function FeedManagementView({
                       <p className="text-xs text-muted">{item.record_count} schedules</p>
                     </div>
                     <span className="font-mono text-xs font-semibold text-brand-600">
-                      {formatNumber(item.total_daily, locale)}/day
+                      {formatNumber(item.total_daily, locale)} {item.unit ?? ""}/day
                     </span>
                   </div>
                 ))}
@@ -921,250 +889,6 @@ export function FeedManagementView({
             )}
           </Card>
         </div>
-      )}
-
-      {tab === "add" && canWrite && (
-        <Card className="border border-line bg-surface p-5 space-y-4">
-          <h2 className="text-sm font-bold text-ink">Add Feed Record</h2>
-          {recordState && (
-            <Alert tone={recordState.success ? "success" : "danger"}>
-              {recordState.message}
-            </Alert>
-          )}
-          <form
-            action={async (fd) => {
-              await recordAction(fd);
-            }}
-            className="space-y-4"
-          >
-            <FarmerFarmAnimalPicker
-              farmers={pickerOptions.farmers}
-              farms={pickerOptions.farms}
-              animals={pickerOptions.animals}
-              initialFarmerCode={selectedFarmerCode}
-              initialFarmCode={selectedFarmCode}
-              initialAnimalCode={selectedAnimalCode}
-              showAnimal={usageScope === "animal"}
-              requiredFarm
-              requiredAnimal={usageScope === "animal"}
-              farmEmptyLabel="Select farm..."
-              animalEmptyLabel="Select animal..."
-            />
-
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <FormField label="Feed Given To" htmlFor="feeding_scope" required>
-                <Select
-                  id="feeding_scope"
-                  name="feeding_scope"
-                  value={usageScope}
-                  onChange={(e) =>
-                    setUsageScope(e.target.value as "farm" | "animal" | "group")
-                  }
-                >
-                  <option value="animal">One Animal</option>
-                  <option value="group">Animal Group</option>
-                  <option value="farm">Whole Farm</option>
-                </Select>
-              </FormField>
-
-              {usageScope === "group" && (
-                <FormField label="Animal Group" htmlFor="rec_animal_group_id" required>
-                  <Select
-                    id="rec_animal_group_id"
-                    name="animal_group_id"
-                    required
-                    defaultValue=""
-                  >
-                    <option value="" disabled>
-                      {farmGroups.length === 0
-                        ? "Apply a farm filter in Records first to load groups"
-                        : "Select animal group..."}
-                    </option>
-                    {farmGroups.map((group) => (
-                      <option key={group.id} value={group.id}>
-                        {group.group_name} (
-                        {group.members.filter((member) => member.is_active).length} active)
-                      </option>
-                    ))}
-                  </Select>
-                </FormField>
-              )}
-
-              <FormField
-                label={
-                  allowCustomLocalFeed
-                    ? "Feed Product (Optional for local feed)"
-                    : "Feed Product"
-                }
-                htmlFor="rec_prod"
-                required={!allowCustomLocalFeed}
-              >
-                <Select
-                  id="rec_prod"
-                  name="feed_product_id"
-                  required={!allowCustomLocalFeed}
-                  value={selectedProductId}
-                  onChange={(e) => setSelectedProductId(e.target.value)}
-                >
-                  {allowCustomLocalFeed ? (
-                    <option value="">Custom / Local Feed</option>
-                  ) : (
-                    <option value="" disabled>
-                      {t("admin.value.notSet")}
-                    </option>
-                  )}
-                  {productsResult.status === "ok" &&
-                    productsResult.rows.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.product_name}
-                      </option>
-                    ))}
-                </Select>
-              </FormField>
-
-              {allowCustomLocalFeed && !selectedProductId && (
-                <>
-                  <FormField label="Local / Feed Name" htmlFor="rec_feed_name" required>
-                    <Input
-                      id="rec_feed_name"
-                      name="feed_name"
-                      required
-                      placeholder="e.g. Green Napier / Paral"
-                    />
-                  </FormField>
-                  <FormField
-                    label={t("admin.columns.category")}
-                    htmlFor="rec_cat_id"
-                    required
-                  >
-                    <Select id="rec_cat_id" name="category_id" required defaultValue="">
-                      <option value="" disabled>
-                        {t("admin.value.notSet")}
-                      </option>
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {locale === "ne" ? c.name_ne : c.name_en}
-                        </option>
-                      ))}
-                    </Select>
-                  </FormField>
-                </>
-              )}
-
-              <FormField label="Quantity" htmlFor="rec_qty" required>
-                <Input
-                  id="rec_qty"
-                  name="quantity"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  value={qtyInput}
-                  onChange={(e) => setQtyInput(e.target.value)}
-                />
-              </FormField>
-
-              <FormField label={t("admin.columns.unit")} htmlFor="rec_unit" required>
-                <Select
-                  id="rec_unit"
-                  name="measurement_unit_id"
-                  required
-                  value={selectedUnitId}
-                  onChange={(e) => setSelectedUnitId(e.target.value)}
-                >
-                  <option value="" disabled>
-                    {t("admin.value.notSet")}
-                  </option>
-                  {units.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.unit_name_en} ({u.unit_symbol})
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
-
-              <FormField label="Measured As" htmlFor="rec_period" required>
-                <Select
-                  id="rec_period"
-                  name="quantity_period"
-                  value={qtyPeriod}
-                  onChange={(e) =>
-                    setQtyPeriod(e.target.value as "per_day" | "per_feeding")
-                  }
-                >
-                  <option value="per_feeding">Each Meal</option>
-                  <option value="per_day">Daily Total</option>
-                </Select>
-              </FormField>
-
-              {qtyPeriod === "per_feeding" && (
-                <FormField label="Meals Per Day" htmlFor="rec_fpd" required>
-                  <Input
-                    id="rec_fpd"
-                    name="feeds_per_day"
-                    type="number"
-                    min={1}
-                    max={10}
-                    required
-                    value={feedsPerDayInput}
-                    onChange={(e) => setFeedsPerDayInput(e.target.value)}
-                  />
-                </FormField>
-              )}
-
-              <FormField label="Start Date" htmlFor="rec_start" required>
-                <Input
-                  id="rec_start"
-                  name="start_date"
-                  type="date"
-                  required
-                  defaultValue={todayStr}
-                />
-              </FormField>
-
-              <FormField label="End Date (Optional)" htmlFor="rec_end">
-                <Input id="rec_end" name="end_date" type="date" />
-              </FormField>
-
-              <FormField label="Animals Covered" htmlFor="rec_cov">
-                <Input id="rec_cov" name="animals_covered" type="number" min={1} />
-              </FormField>
-
-              <FormField label="Ingredients (Comma-separated)" htmlFor="rec_ing">
-                <Input
-                  id="rec_ing"
-                  name="ingredients_list"
-                  placeholder="Maize, Mustard cake, Bran"
-                />
-              </FormField>
-
-              <FormField label="Remarks / Notes" htmlFor="rec_notes">
-                <Input id="rec_notes" name="notes" placeholder="Optional remarks" />
-              </FormField>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-emerald-200 bg-emerald-50/60 px-4 py-3 text-sm">
-              <div>
-                <span className="text-muted">Total daily quantity preview: </span>
-                <span className="font-bold text-brand-600">
-                  {formatNumber(previewDailyTotal, locale)} {pickedUnit?.unit_symbol ?? ""}/day
-                </span>
-              </div>
-              <div className="flex gap-2">
-                <Button type="button" variant="ghost" onClick={() => setTab("records")}>
-                  {t("common.cancel")}
-                </Button>
-                <Button
-                  type="submit"
-                  loading={recordPending}
-                  className="bg-brand-600 text-white hover:bg-brand-700"
-                >
-                  Save Feed Record
-                </Button>
-              </div>
-            </div>
-          </form>
-        </Card>
       )}
 
       {showCreate && tab === "products" && (
@@ -1371,6 +1095,19 @@ export function FeedManagementView({
                   defaultValue={filters.q}
                   placeholder="Feed name, animal ID, farm..."
                 />
+              </AdminFilterField>
+              <AdminFilterField label="Category" htmlFor="feed-category">
+                <select
+                  id="feed-category"
+                  name="category"
+                  defaultValue={filters.categoryGroup ?? ""}
+                  className={adminSelectClassName}
+                >
+                  <option value="">All categories</option>
+                  <option value="feed">Feed</option>
+                  <option value="supplement">Supplements</option>
+                  <option value="forage">Forage</option>
+                </select>
               </AdminFilterField>
               <AdminFilterField label="Status" htmlFor="feed-ongoing">
                 <select
@@ -1628,6 +1365,38 @@ export function FeedManagementView({
                       {item.count} records · {formatNumber(item.totalDaily, locale)}{" "}
                       {item.unit}/day combined
                     </p>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {healthSupplements.length > 0 && filters.categoryGroup !== "feed" && filters.categoryGroup !== "forage" && (
+            <Card className="border border-line bg-surface space-y-3">
+              <div>
+                <h2 className="text-sm font-bold text-ink">Supplement Usage (from Animal Health)</h2>
+                <p className="text-xs text-muted">
+                  Single supplement records entered in Animal Health. They are shown here without copying quantities.
+                </p>
+              </div>
+              <div className="divide-y divide-line">
+                {healthSupplements.map((supp) => (
+                  <div key={supp.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-ink">
+                        {supp.product_name ?? "Supplement"}
+                      </p>
+                      <p className="text-xs text-muted">
+                        {supp.record_date ?? "—"} ·{" "}
+                        {supp.animal?.animal_code ?? supp.farm_name ?? supp.farm_code ?? "Farm"}
+                        {supp.notes ? ` · ${supp.notes}` : ""}
+                      </p>
+                    </div>
+                    <span className="font-mono text-xs font-semibold text-brand-600">
+                      {supp.quantity !== null
+                        ? `${formatNumber(supp.quantity, locale)} ${supp.measurement_unit?.unit_symbol ?? ""}`
+                        : "—"}
+                    </span>
                   </div>
                 ))}
               </div>

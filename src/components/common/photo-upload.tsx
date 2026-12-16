@@ -1,10 +1,11 @@
 "use client";
 
-import { Camera, Trash2, Upload } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FileUpload } from "@/components/ui/file-upload";
 import { useToast } from "@/components/ui/toast";
 
 export function PhotoUploadControl({
@@ -28,7 +29,6 @@ export function PhotoUploadControl({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const inputRef = useRef<HTMLInputElement>(null);
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +36,7 @@ export function PhotoUploadControl({
 
   const src = `/api/photos/${entity}/${encodeURIComponent(code)}?v=${version}`;
 
-  const handleUpload = async (file: File | undefined) => {
+  const handleUpload = async (file: File | null) => {
     if (!file) return;
     setError(null);
     setBusy(true);
@@ -56,9 +56,7 @@ export function PhotoUploadControl({
       }
       setPresent(true);
       setVersion((v) => v + 1);
-      toast.success(
-        entity === "settings" ? "Company logo updated." : "Photo uploaded.",
-      );
+      toast.success(entity === "settings" ? "Company logo updated." : "Photo uploaded.");
       onUploaded?.();
       router.refresh();
     } finally {
@@ -86,55 +84,51 @@ export function PhotoUploadControl({
     }
   };
 
-  return (
-    <div className="flex items-center gap-3">
-      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-control border border-line bg-canvas text-muted">
+  if (!editable) {
+    return (
+      <div className="w-full max-w-sm overflow-hidden border border-line bg-canvas">
         {present ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={src} alt={alt} className="size-full object-cover" />
+          <img src={src} alt={alt} className="aspect-[4/3] w-full object-cover" />
         ) : (
-          <Camera className="size-5" aria-hidden="true" />
+          <p className="px-4 py-8 text-center text-xs text-muted">{alt}</p>
         )}
       </div>
+    );
+  }
 
-      {editable && (
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              ref={inputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => handleUpload(e.target.files?.[0])}
-            />
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={busy}
-              onClick={() => inputRef.current?.click()}
-            >
-              <Upload className="size-3.5" />
-              <span>
-                {uploadLabel ?? (present ? "Change photo" : "Upload photo")}
-              </span>
-            </Button>
-            {present && allowDelete && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={busy}
-                onClick={handleDelete}
-                aria-label="Remove photo"
-              >
-                <Trash2 className="size-3.5 text-rose-600" />
-              </Button>
-            )}
-          </div>
-          {error && <p className="text-xs text-rose-600">{error}</p>}
-        </div>
+  return (
+    <div className="w-full max-w-sm space-y-2">
+      <FileUpload
+        key={`${entity}-${code}-${version}`}
+        id={`photo-${entity}-${code}`}
+        accept="image/jpeg,image/png,image/webp"
+        maxSizeMB={entity === "settings" ? 2 : 5}
+        compact
+        disabled={busy}
+        label={uploadLabel ?? (present ? "Change photo" : "Upload photo")}
+        hint={`PNG, JPG or WebP (max ${entity === "settings" ? 2 : 5} MB)`}
+        buttonLabel={present ? "Change photo" : "Select photo"}
+        removeLabel="Remove selected photo"
+        existingPreviewUrl={present ? src : null}
+        existingAlt={alt}
+        onFileChange={(file) => {
+          if (file) void handleUpload(file);
+        }}
+      />
+      {present && allowDelete && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          onClick={handleDelete}
+        >
+          <Trash2 className="size-3.5 text-danger-600" />
+          Remove photo
+        </Button>
       )}
+      {error && <p className="text-xs text-danger-700">{error}</p>}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { loadAdminFarmers } from "@/features/admin/data";
 import { loadRegions } from "@/features/admin/farmers/data";
+import { loadShedEnvironments } from "@/features/admin/feedback-data";
 import { FarmForm } from "@/features/admin/farms/farm-form";
 import { readParam, type AdminSearchParams } from "@/features/admin/params";
 import { hasAdminPermission } from "@/features/navigation/admin-navigation";
@@ -24,10 +25,11 @@ export default async function AdminFarmCreatePage({
     redirect("/forbidden");
   }
 
-  const [params, farmersResult, regions] = await Promise.all([
+  const [params, farmersResult, regions, shedEnvironments] = await Promise.all([
     searchParams,
     loadAdminFarmers({ q: "", membershipStatus: "", farmerType: "", page: 1 }),
     loadRegions(),
+    loadShedEnvironments(),
   ]);
 
   const defaultFarmerCode = readParam(params.farmer);
@@ -38,6 +40,7 @@ export default async function AdminFarmCreatePage({
       farmers={farmersResult.status === "ok" ? farmersResult.rows : []}
       regions={regions}
       defaultFarmerCode={defaultFarmerCode}
+      shedEnvironments={shedEnvironments}
     />
   );
 }

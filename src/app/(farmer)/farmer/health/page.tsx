@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { loadVaccinationSchedules } from "@/features/admin/animals/data";
+import { loadFeedProducts, loadMeasurementUnits } from "@/features/admin/feed/data";
 import {
   compactQuery,
   readEnumParam,
@@ -48,7 +49,7 @@ export default async function FarmerHealthPage({
     page: readPage(params.page),
   };
 
-  const [pickerOptions, schedules, result, vaccinationsResult] = await Promise.all([
+  const [pickerOptions, schedules, result, vaccinationsResult, productsRes, units] = await Promise.all([
     loadLivestockPickerOptions(),
     loadVaccinationSchedules(),
     loadFarmerHealth(filters),
@@ -57,7 +58,12 @@ export default async function FarmerHealthPage({
       animalCode: filters.animalCode,
       page: filters.page,
     }),
+    loadFeedProducts({ q: "", page: 1 }),
+    loadMeasurementUnits(),
   ]);
+  const supplementProducts = (productsRes.status === "ok" ? productsRes.rows : []).filter(
+    (product) => product.is_feedax_product && product.is_active !== false && product.category?.kind === "supplement",
+  );
 
   const query = compactQuery({
     farm: filters.farmCode,
@@ -74,6 +80,8 @@ export default async function FarmerHealthPage({
       filters={filters}
       query={query}
       initialTab={readParam(params.tab)}
+      supplementProducts={supplementProducts}
+      measurementUnits={units}
     />
   );
 }

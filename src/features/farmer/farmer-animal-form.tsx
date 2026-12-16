@@ -3,12 +3,13 @@
 import { ArrowLeft, Check } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useRef, useState, useTransition, type FormEvent } from "react";
+import { useActionState, useState, useTransition, type FormEvent } from "react";
 
 import { PhotoUploadControl } from "@/components/common/photo-upload";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FileUpload } from "@/components/ui/file-upload";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -44,7 +45,7 @@ export function FarmerAnimalForm({
   const router = useRouter();
   const toast = useToast();
   const [isNavigating, startTransition] = useTransition();
-  const photoInputRef = useRef<HTMLInputElement>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [animalType, setAnimalType] = useState(animal?.animal_type ?? "cow");
   const [ageError, setAgeError] = useState(false);
 
@@ -52,7 +53,7 @@ export function FarmerAnimalForm({
     AdminActionResult<AdminAnimalDetail> | null,
     FormData
   >(async (prev, formData) => {
-    const photo = mode === "create" ? photoInputRef.current?.files?.[0] : undefined;
+    const photo = mode === "create" ? (photoFile ?? undefined) : undefined;
     const result =
       mode === "edit" && animal
         ? await updateAnimalAction(animal.animal_code, prev, formData)
@@ -147,63 +148,70 @@ export function FarmerAnimalForm({
             />
           ) : (
             <FormField label={t("farmer.animals.photo")} htmlFor="animal_photo">
-              <Input
+              <FileUpload
                 id="animal_photo"
-                ref={photoInputRef}
-                type="file"
-                accept="image/*"
-                className="h-auto py-2"
+                accept="image/jpeg,image/png,image/webp"
+                maxSizeMB={5}
+                label={locale === "ne" ? "तस्वीर यहाँ तान्नुहोस्" : "Drop your photo here"}
+                hint={locale === "ne" ? "PNG, JPG वा WebP (अधिकतम ५ MB)" : "PNG, JPG or WebP (max 5 MB)"}
+                buttonLabel={locale === "ne" ? "तस्वीर छान्नुहोस्" : "Select photo"}
+                removeLabel={locale === "ne" ? "तस्वीर हटाउनुहोस्" : "Remove photo"}
+                onFileChange={setPhotoFile}
               />
             </FormField>
           )}
 
-          <FormField
-            label={t("farmer.panel.selectFarm")}
-            htmlFor="farm_code"
-            required={mode === "create"}
-            error={state?.errors?.farm_code?.[0]}
-          >
-            {mode === "edit" && animal ? (
-              <>
+          {mode === "create" && farms.length === 1 ? (
+            <input type="hidden" name="farm_code" value={farms[0].farm_code} />
+          ) : (
+            <FormField
+              label={t("farmer.panel.selectFarm")}
+              htmlFor="farm_code"
+              required={mode === "create"}
+              error={state?.errors?.farm_code?.[0]}
+            >
+              {mode === "edit" && animal ? (
+                <>
+                  <Input
+                    id="farm_code"
+                    value={
+                      animal.farm
+                        ? `${animal.farm.farm_name} (${animal.farm.farm_code})`
+                        : t("admin.value.notSet")
+                    }
+                    readOnly
+                    disabled
+                  />
+                  <p className="mt-1 text-xs text-muted">
+                    {t("farmer.animals.farmLocked")}
+                  </p>
+                </>
+              ) : farms.length > 0 ? (
+                <Select
+                  id="farm_code"
+                  name="farm_code"
+                  required
+                  defaultValue={defaultFarmCode || farms[0]?.farm_code || ""}
+                >
+                  <option value="" disabled>
+                    {t("farmer.panel.selectFarm")}
+                  </option>
+                  {farms.map((farm) => (
+                    <option key={farm.farm_code} value={farm.farm_code}>
+                      {farm.farm_name}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
                 <Input
                   id="farm_code"
-                  value={
-                    animal.farm
-                      ? `${animal.farm.farm_name} (${animal.farm.farm_code})`
-                      : t("admin.value.notSet")
-                  }
-                  readOnly
-                  disabled
+                  name="farm_code"
+                  required
+                  defaultValue={defaultFarmCode}
                 />
-                <p className="mt-1 text-xs text-muted">
-                  {t("farmer.animals.farmLocked")}
-                </p>
-              </>
-            ) : farms.length > 0 ? (
-              <Select
-                id="farm_code"
-                name="farm_code"
-                required
-                defaultValue={defaultFarmCode || farms[0]?.farm_code || ""}
-              >
-                <option value="" disabled>
-                  {t("farmer.panel.selectFarm")}
-                </option>
-                {farms.map((farm) => (
-                  <option key={farm.farm_code} value={farm.farm_code}>
-                    {farm.farm_name}
-                  </option>
-                ))}
-              </Select>
-            ) : (
-              <Input
-                id="farm_code"
-                name="farm_code"
-                required
-                defaultValue={defaultFarmCode}
-              />
-            )}
-          </FormField>
+              )}
+            </FormField>
+          )}
 
           <FormField
             label={t("admin.columns.name")}

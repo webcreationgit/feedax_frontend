@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { CountryFlag } from "@/components/common/country-flag";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -33,7 +34,22 @@ const NO_OTP_STEPS = [
   "register.step.address",
 ] as const satisfies ReadonlyArray<TranslationKey>;
 
+interface CountryOption {
+  id: number;
+  code: string;
+  name_en: string;
+  name_ne: string;
+  calling_code: string;
+  currency: string;
+  timezone: string;
+  flag_emoji: string | null;
+  mobile_regex: string;
+  address_label: string | null;
+  is_default: boolean;
+}
+
 interface FormState {
+  countryCode: string;
   name: string;
   mobile: string;
   password: string;
@@ -43,13 +59,47 @@ interface FormState {
   wardId: string;
   wardNumber: string;
   village: string;
+  state: string;
+  districtName: string;
   consent: boolean;
   code: string;
+}
+
+function normalizeMobileForCountry(raw: string, country: CountryOption | null): string | null {
+  if (!country) return null;
+  const cleaned = raw.trim().replace(/[\s\-()]+/g, "");
+  if (!cleaned) return null;
+  const calling = country.calling_code.replace(/^\+/, "");
+  let national = cleaned.startsWith("+") ? cleaned.slice(1) : cleaned;
+  if (national.startsWith(calling)) national = national.slice(calling.length);
+  national = national.replace(/^0+/, "");
+  try {
+    const pattern = new RegExp(`^${country.mobile_regex}$`);
+    if (!pattern.test(national)) return null;
+  } catch {
+    return null;
+  }
+  return `+${calling}${national}`;
+}
+
+async function fetchCountries(): Promise<CountryOption[]> {
+  try {
+    const response = await fetch("/api/public/countries", {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
+    if (!response.ok) return [];
+    const payload = (await response.json()) as { countries?: CountryOption[] };
+    return Array.isArray(payload.countries) ? payload.countries : [];
+  } catch {
+    return [];
+  }
 }
 
 type FieldErrors = Partial<Record<"name" | "mobile" | "password" | "code" | "address", string>>;
 
 const initialState: FormState = {
+  countryCode: "",
   name: "",
   mobile: "",
   password: "",
@@ -59,6 +109,8 @@ const initialState: FormState = {
   wardId: "",
   wardNumber: "",
   village: "",
+  state: "",
+  districtName: "",
   consent: false,
   code: "",
 };
@@ -102,10 +154,24 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
   const [districts, setDistricts] = useState<RegionOption[]>([]);
   const [municipalities, setMunicipalities] = useState<RegionOption[]>([]);
   const [wards, setWards] = useState<RegionOption[]>([]);
+  const [countries, setCountries] = useState<CountryOption[]>([]);
 
   useEffect(() => {
     void fetchRegions("province").then(setProvinces);
+    void fetchCountries().then((list) => {
+      setCountries(list);
+      if (list.length > 0) {
+        const preferred = list.find((c) => c.is_default) ?? list[0];
+        setForm((current) => (current.countryCode ? current : { ...current, countryCode: preferred.code }));
+      }
+    });
   }, []);
+
+  const selectedCountry = useMemo(
+    () => countries.find((country) => country.code === form.countryCode) ?? countries[0] ?? null,
+    [countries, form.countryCode],
+  );
+  const isNepal = selectedCountry?.code === "NP";
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -117,7 +183,7 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
 
   const update = useCallback(<K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
-    setErrors((current) => ({ ...current, [key === "provinceId" || key === "districtId" || key === "municipalityId" || key === "wardId" || key === "village" ? "address" : key]: undefined }));
+    setErrors((current) => ({ ...current, [key === "provinceId" || key === "districtId" || key === "municipalityId" || key === "wardId" || key === "village" || key === "state" || key === "districtName" || key === "countryCode" ? "address" : key]: undefined }));
   }, []);
 
   const regionLabel = useCallback(
@@ -152,7 +218,10 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
     if (value) setWards(await fetchRegions("ward", value));
   }
 
-  const normalizedMobile = useMemo(() => normalizeNepalMobile(form.mobile), [form.mobile]);
+  const normalizedMobile = useMemo(
+    () => normalizeMobileForCountry(form.mobile, selectedCountry) ?? (isNepal ? normalizeNepalMobile(form.mobile) : null),
+    [form.mobile, selectedCountry, isNepal],
+  );
 
   const sendCode = useCallback(async () => {
     if (cooldown > 0 || !normalizedMobile) return;
@@ -195,7 +264,13 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
     }
 
     if (current === 1) {
-      if (!form.provinceId || !form.districtId || !form.municipalityId) {
+      if (isNepal) {
+        if (!form.provinceId || !form.districtId || !form.municipalityId) {
+          next.address = "register.error.address";
+        } else if (!form.consent) {
+          next.address = "register.error.consent";
+        }
+      } else if (!form.state.trim()) {
         next.address = "register.error.address";
       } else if (!form.consent) {
         next.address = "register.error.consent";
@@ -232,18 +307,25 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
     try {
       await postAuth<AuthResponse>("/api/auth/register", {
         name: form.name.trim(),
+        country_code: selectedCountry?.code,
         mobile: normalizedMobile,
         ...(requireOtp ? { code: form.code.trim() } : {}),
         ...(form.password ? { password: form.password } : {}),
         preferred_language: locale,
-        address: {
-          province_id: Number(form.provinceId),
-          district_id: Number(form.districtId),
-          municipality_id: Number(form.municipalityId),
-          ...(form.wardId ? { ward_id: Number(form.wardId) } : {}),
-          ...(form.wardNumber ? { ward_number: Number(form.wardNumber) } : {}),
-          ...(form.village.trim() ? { village: form.village.trim() } : {}),
-        },
+        address: isNepal
+          ? {
+              province_id: Number(form.provinceId),
+              district_id: Number(form.districtId),
+              municipality_id: Number(form.municipalityId),
+              ...(form.wardId ? { ward_id: Number(form.wardId) } : {}),
+              ...(form.wardNumber ? { ward_number: Number(form.wardNumber) } : {}),
+              ...(form.village.trim() ? { village: form.village.trim() } : {}),
+            }
+          : {
+              state: form.state.trim(),
+              ...(form.districtName.trim() ? { district_name: form.districtName.trim() } : {}),
+              ...(form.village.trim() ? { village: form.village.trim() } : {}),
+            },
       });
 
       resetBrowserQueryClient();
@@ -337,6 +419,24 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
           >
             {step === 0 && (
               <>
+                {countries.length > 0 && (
+                  <FormField label={locale === "ne" ? "देश" : "Country"} htmlFor="reg-country" required>
+                    <select
+                      id="reg-country"
+                      value={form.countryCode}
+                      onChange={(event) => update("countryCode", event.target.value)}
+                      className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm"
+                      required
+                    >
+                      {countries.map((country) => (
+                        <option key={country.code} value={country.code}>
+                          {locale === "ne" ? country.name_ne : country.name_en} ({country.calling_code})
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                )}
+
                 <FormField
                   label={t("register.name")}
                   htmlFor="reg-name"
@@ -358,19 +458,31 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
                   label={t("register.mobile")}
                   htmlFor="reg-mobile"
                   required
-                  hint={t("register.mobile.help")}
+                  hint={selectedCountry ? `${selectedCountry.calling_code} · ${locale === "ne" ? "देश अनुसार मोबाइल नम्बर" : "Mobile number for the selected country"}` : t("register.mobile.help")}
                   error={translateFieldError(errors.mobile)}
                 >
-                  <Input
-                    id="reg-mobile"
-                    value={form.mobile}
-                    onChange={(event) => update("mobile", event.target.value)}
-                    placeholder="+9779812345678"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    invalid={Boolean(errors.mobile)}
-                    required
-                  />
+                  <div className="flex items-stretch gap-2">
+                    {selectedCountry && (
+                      <span className="inline-flex shrink-0 items-center rounded-control border border-line bg-canvas px-3 text-sm font-semibold text-ink">
+                        <CountryFlag
+                          code={selectedCountry.code}
+                          label={locale === "ne" ? selectedCountry.name_ne : selectedCountry.name_en}
+                          className="mr-1.5"
+                        />
+                        {selectedCountry.calling_code}
+                      </span>
+                    )}
+                    <Input
+                      id="reg-mobile"
+                      value={form.mobile}
+                      onChange={(event) => update("mobile", event.target.value)}
+                      placeholder={selectedCountry?.code === "IN" ? "9876543210" : "9812345678"}
+                      inputMode="tel"
+                      autoComplete="tel"
+                      invalid={Boolean(errors.mobile)}
+                      required
+                    />
+                  </div>
                 </FormField>
 
                 <FormField
@@ -395,7 +507,52 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
               </>
             )}
 
-            {step === 1 && (
+            {step === 1 && !isNepal && (
+              <>
+                <FormField label={locale === "ne" ? "राज्य / प्रदेश" : "State"} htmlFor="reg-state" required>
+                  <Input
+                    id="reg-state"
+                    value={form.state}
+                    onChange={(event) => update("state", event.target.value)}
+                    maxLength={150}
+                    required
+                  />
+                </FormField>
+                <FormField label={locale === "ne" ? "जिल्ला" : "District"} htmlFor="reg-district-name">
+                  <Input
+                    id="reg-district-name"
+                    value={form.districtName}
+                    onChange={(event) => update("districtName", event.target.value)}
+                    maxLength={150}
+                  />
+                </FormField>
+                <FormField label={t("register.village")} htmlFor="reg-village-intl">
+                  <Input
+                    id="reg-village-intl"
+                    value={form.village}
+                    onChange={(event) => update("village", event.target.value)}
+                    maxLength={150}
+                  />
+                </FormField>
+                {errors.address && (
+                  <p className="text-xs font-medium text-rose-600">
+                    {translateFieldError(errors.address)}
+                  </p>
+                )}
+                <label className="flex items-start gap-2.5 rounded-control border border-line bg-canvas/40 p-3 text-xs text-ink">
+                  <input
+                    type="checkbox"
+                    checked={form.consent}
+                    onChange={(event) => update("consent", event.target.checked)}
+                    className="mt-0.5 size-4 accent-brand-600"
+                    required
+                  />
+                  <span>{t("register.consent")}</span>
+                </label>
+              </>
+            )}
+
+            {step === 1 && isNepal && (
               <>
                 <FormField label={t("register.province")} htmlFor="reg-province" required>
                   <select

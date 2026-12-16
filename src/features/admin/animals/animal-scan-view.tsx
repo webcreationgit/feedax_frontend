@@ -2,6 +2,7 @@
 
 import { Camera, CameraOff, QrCode, Search } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +27,7 @@ type ScannerState = "idle" | "starting" | "running" | "unsupported" | "denied";
 
 export function AnimalScanView({ animalBasePath }: { animalBasePath: string }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [state, setState] = useState<ScannerState>("idle");
@@ -57,7 +59,7 @@ export function AnimalScanView({ animalBasePath }: { animalBasePath: string }) {
       return;
     }
 
-    window.location.assign(
+    router.push(
       `${animalBasePath}/${encodeURIComponent(result.data.animal_code)}`,
     );
   };

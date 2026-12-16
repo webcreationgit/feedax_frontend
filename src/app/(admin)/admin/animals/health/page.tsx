@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { loadVaccinationSchedules } from "@/features/admin/animals/data";
+import { loadFeedProducts, loadMeasurementUnits } from "@/features/admin/feed/data";
 import { HealthManagementView } from "@/features/admin/animals/health-management-view";
 import {
   compactQuery,
@@ -62,6 +63,8 @@ export default async function AdminAnimalHealthPage({
     upcomingRes,
     vaccinationSchedules,
     pickerOptions,
+    supplementProductsRes,
+    measurementUnits,
   ] = await Promise.all([
     loadFarmerHealth(filters),
     loadVaccinationOverview({
@@ -75,7 +78,18 @@ export default async function AdminAnimalHealthPage({
     loadVaccinationOverview({ status: "upcoming", page: 1 }),
     loadVaccinationSchedules(),
     loadLivestockPickerOptions(),
+    loadFeedProducts({ q: "", page: 1 }, 100),
+    loadMeasurementUnits(),
   ]);
+
+  const supplementProducts = supplementProductsRes.status === "ok"
+    ? supplementProductsRes.rows.filter(
+        (p) =>
+          p.is_active &&
+          p.is_feedax_product &&
+          (p.category?.kind === "supplement" || p.category?.kind === "mineral"),
+      )
+    : [];
 
   const query = compactQuery({
     farmer_code: filters.farmerCode,
@@ -93,6 +107,8 @@ export default async function AdminAnimalHealthPage({
       upcomingVaccinations={upcomingRes.status === "ok" ? upcomingRes.rows : []}
       vaccinationSchedules={vaccinationSchedules}
       pickerOptions={pickerOptions}
+      supplementProducts={supplementProducts}
+      measurementUnits={measurementUnits}
       filters={filters}
       vaxStatusFilter={vaxStatus}
       initialTab={initialTab}

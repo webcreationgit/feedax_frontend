@@ -17,3 +17,52 @@ export interface AdminSentNotificationFilters {
   notificationType: string;
   page: number;
 }
+
+export interface AdminNotificationChannels {
+  in_app: boolean;
+  email: boolean;
+  sms: boolean;
+}
+
+export interface AdminNotificationInAppTemplate {
+  title_ne: string;
+  title_en: string;
+  body_ne: string;
+  body_en: string;
+}
+
+export interface AdminNotificationEmailTemplate {
+  subject_ne: string;
+  subject_en: string;
+  body_ne: string;
+  body_en: string;
+}
+
+export interface AdminNotificationSmsTemplate {
+  body_ne: string;
+  body_en: string;
+}
+
+export interface AdminNotificationTemplates {
+  in_app: AdminNotificationInAppTemplate;
+  email: AdminNotificationEmailTemplate;
+  sms: AdminNotificationSmsTemplate;
+}
+
+export interface AdminNotificationRule {
+  key: string;
+  name: string;
+  description: string;
+  recipient: string;
+  recipient_label: string;
+  placeholders: string[];
+  channels: AdminNotificationChannels;
+  templates: AdminNotificationTemplates;
+}
+
+export interface AdminNotificationGroup {
+  key: string;
+  name: string;
+  description: string;
+  rules: AdminNotificationRule[];
+}

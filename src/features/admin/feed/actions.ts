@@ -243,6 +243,7 @@ export async function createFeedRecordAction(
         ? String(formData.get("animal_code") ?? "").trim() || undefined
         : undefined,
     animal_group_id: scope === "group" && groupRaw ? Number(groupRaw) : undefined,
+    feed_source: String(formData.get("feed_source") ?? "").trim() || undefined,
     feed_product_id: productRaw ? Number(productRaw) : undefined,
     feed_name: !productRaw
       ? String(formData.get("feed_name") ?? "").trim() || undefined

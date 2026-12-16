@@ -8,6 +8,7 @@ import { FarmerFarmAnimalPicker } from "@/components/common/farmer-farm-animal-p
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { TabStrip } from "@/components/ui/tabs";
 import type { DataTableColumn } from "@/components/ui/data-table";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -29,6 +30,7 @@ import {
   createVaccinationFromOverviewAction,
 } from "@/features/admin/animals/actions";
 import type { AdminVaccinationSchedule } from "@/features/admin/animals/types";
+import type { AdminFeedProduct, AdminMeasurementUnit } from "@/features/admin/feed/types";
 import type { LivestockPickerOptions } from "@/features/admin/picker-data";
 import { RestronpStatusPill, statusToneForValue } from "@/features/admin/restronp-ui";
 import type { AdminActionResult, AdminListResult } from "@/features/admin/types";
@@ -68,6 +70,8 @@ export function HealthManagementView({
   upcomingVaccinations,
   vaccinationSchedules,
   pickerOptions,
+  supplementProducts = [],
+  measurementUnits = [],
   filters,
   vaxStatusFilter = "",
   initialTab = "",
@@ -81,6 +85,8 @@ export function HealthManagementView({
   upcomingVaccinations: FarmerVaccination[];
   vaccinationSchedules: AdminVaccinationSchedule[];
   pickerOptions: LivestockPickerOptions;
+  supplementProducts?: AdminFeedProduct[];
+  measurementUnits?: AdminMeasurementUnit[];
   filters: FarmerHealthFilters;
   vaxStatusFilter?: string;
   initialTab?: string;
@@ -107,6 +113,11 @@ export function HealthManagementView({
             : "dashboard";
 
   const [tab, setTab] = useState<HealthTab>(resolvedTab);
+  const [addRecordKind, setAddRecordKind] = useState<"health" | "supplement">("health");
+  const [addSupplementId, setAddSupplementId] = useState("");
+  const [addSupplementUnitId, setAddSupplementUnitId] = useState(
+    measurementUnits[0] ? String(measurementUnits[0].id) : "",
+  );
   const [showVaxForm, setShowVaxForm] = useState(false);
   const [vaccineChoice, setVaccineChoice] = useState(
     vaccinationSchedules[0]?.vaccine_name ?? "other",
@@ -197,10 +208,22 @@ export function HealthManagementView({
       header: "Health Issue & Symptoms",
       cell: (r) => (
         <div>
-          <p className="font-medium capitalize text-ink">
-            {r.health_category ?? "checkup"}
-            {r.diagnosis ? ` — ${r.diagnosis}` : ""}
-          </p>
+          {r.record_kind === "supplement" ? (
+            <p className="font-medium text-ink">
+              <span className="mr-1 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-brand-600">
+                Supplement
+              </span>
+              {r.feed_product?.product_name ?? r.medicine_name ?? "Supplement"}
+              {r.quantity != null
+                ? ` · ${formatNumber(r.quantity, locale)} ${r.measurement_unit?.unit_symbol ?? ""}`
+                : ""}
+            </p>
+          ) : (
+            <p className="font-medium capitalize text-ink">
+              {r.health_category ?? "checkup"}
+              {r.diagnosis ? ` — ${r.diagnosis}` : ""}
+            </p>
+          )}
           {r.symptoms_observed && (
             <p className="text-[11px] text-muted">{r.symptoms_observed}</p>
           )}
@@ -420,31 +443,20 @@ export function HealthManagementView({
         </Card>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-line pb-2">
-        {(
+      <TabStrip
+        ariaLabel="Animal health sections"
+        items={
           [
-            ["dashboard", "Overview"],
-            ["records", "Health Records"],
-            ["add", "Add Health Record"],
-            ["vaccinations", "Vaccines"],
-            ["history", "Health History"],
+            { id: "dashboard", label: "Overview" },
+            { id: "records", label: "Health Records" },
+            { id: "add", label: "Add Health Record" },
+            { id: "vaccinations", label: "Vaccines" },
+            { id: "history", label: "Health History" },
           ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={cn(
-              "cursor-pointer rounded-control px-3 py-1.5 text-sm font-medium transition-colors",
-              tab === key
-                ? "bg-brand-50 text-brand-600"
-                : "text-muted hover:bg-canvas hover:text-ink",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+        }
+        value={tab}
+        onChange={setTab}
+      />
 
       {healthResult.status !== "ok" ? (
         <AdminListUnavailable status={healthResult.status} />
@@ -574,13 +586,30 @@ export function HealthManagementView({
 
           {tab === "add" && (
             <Card className="border border-line bg-surface p-5 space-y-4">
-              <h2 className="text-sm font-bold text-ink">Add Health Record</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-ink">Add Health Record</h2>
+                <TabStrip
+                  ariaLabel="Health record type"
+                  items={
+                    [
+                      { id: "health", label: "Health record" },
+                      { id: "supplement", label: "Our Supplements (FEEDAX)" },
+                    ] as const
+                  }
+                  value={addRecordKind}
+                  onChange={setAddRecordKind}
+                />
+              </div>
               {healthState && (
                 <Alert tone={healthState.success ? "success" : "danger"}>
                   {healthState.message}
                 </Alert>
               )}
               <form action={healthAction} className="space-y-4">
+                <input type="hidden" name="record_kind" value={addRecordKind} />
+                {addRecordKind === "supplement" && (
+                  <input type="hidden" name="health_category" value="other" />
+                )}
                 <FarmerFarmAnimalPicker
                   farmers={pickerOptions.farmers}
                   farms={pickerOptions.farms}
@@ -593,6 +622,86 @@ export function HealthManagementView({
                   farmEmptyLabel="All farms"
                   animalEmptyLabel="Select animal..."
                 />
+                {addRecordKind === "supplement" ? (
+                  <div className="space-y-3 rounded-xl border border-line bg-[#fafcfb] p-3.5">
+                    <p className="text-xs font-semibold text-muted">
+                      FEEDAX nutritional supplement — not a medical treatment or diagnosis.
+                    </p>
+                    {supplementProducts.length === 0 ? (
+                      <Alert tone="info">
+                        No active FEEDAX supplements available right now.
+                      </Alert>
+                    ) : (
+                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <FormField label="Treatment Date" htmlFor="add_hr_date" required>
+                          <Input
+                            id="add_hr_date"
+                            name="record_date"
+                            type="date"
+                            required
+                            defaultValue={todayStr}
+                          />
+                        </FormField>
+                        <FormField label="Select supplement" htmlFor="add_supp" required>
+                          <Select
+                            id="add_supp"
+                            name="feed_product_id"
+                            value={addSupplementId}
+                            onChange={(e) => {
+                              const next = e.target.value;
+                              setAddSupplementId(next);
+                              const matched = supplementProducts.find(
+                                (p) => String(p.id) === next,
+                              );
+                              if (matched?.standard_unit?.id) {
+                                setAddSupplementUnitId(String(matched.standard_unit.id));
+                              }
+                            }}
+                            required
+                          >
+                            <option value="">Select</option>
+                            {supplementProducts.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.product_name_ne ? `${p.product_name} · ${p.product_name_ne}` : p.product_name}
+                              </option>
+                            ))}
+                          </Select>
+                        </FormField>
+                        <FormField label="Quantity" htmlFor="add_supp_qty" required>
+                          <Input
+                            id="add_supp_qty"
+                            name="quantity"
+                            type="number"
+                            inputMode="decimal"
+                            min="0.01"
+                            step="0.01"
+                            required
+                          />
+                        </FormField>
+                        <FormField label="Unit" htmlFor="add_supp_unit" required>
+                          <Select
+                            id="add_supp_unit"
+                            name="measurement_unit_id"
+                            value={addSupplementUnitId}
+                            onChange={(e) => setAddSupplementUnitId(e.target.value)}
+                            required
+                          >
+                            {measurementUnits.map((unit) => (
+                              <option key={unit.id} value={unit.id}>
+                                {unit.unit_name_en} ({unit.unit_symbol})
+                              </option>
+                            ))}
+                          </Select>
+                        </FormField>
+                        <div className="sm:col-span-2 lg:col-span-3">
+                          <FormField label="Remarks / Notes" htmlFor="add_hr_notes">
+                            <Textarea id="add_hr_notes" name="notes" rows={2} />
+                          </FormField>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <FormField label="Checkup Type" htmlFor="add_hr_cat" required>
                     <Select id="add_hr_cat" name="health_category" defaultValue="checkup">
@@ -649,6 +758,7 @@ export function HealthManagementView({
                     </FormField>
                   </div>
                 </div>
+                )}
                 <div className="flex justify-end gap-2">
                   <Button type="button" variant="ghost" onClick={() => setTab("records")}>
                     {t("common.cancel")}
@@ -658,7 +768,7 @@ export function HealthManagementView({
                     loading={healthPending}
                     className="bg-brand-600 text-white hover:bg-brand-700"
                   >
-                    Save Health Record
+                    {addRecordKind === "supplement" ? "Save Supplement Usage" : "Save Health Record"}
                   </Button>
                 </div>
               </form>

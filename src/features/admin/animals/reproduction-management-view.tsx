@@ -8,6 +8,7 @@ import { FarmerFarmAnimalPicker } from "@/components/common/farmer-farm-animal-p
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { TabStrip } from "@/components/ui/tabs";
 import type { DataTableColumn } from "@/components/ui/data-table";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -510,35 +511,24 @@ export function ReproductionManagementView({
         </Card>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-line pb-2">
-        {(
+      <TabStrip
+        ariaLabel="Reproduction sections"
+        items={
           [
-            ["dashboard", "Overview"],
-            ["heat", "Heat Signs"],
-            ["breeding", "Breeding"],
-            ["pregnancy", "Pregnancy"],
-            ["calving", "Births"],
-            ["history", "Full History"],
+            { id: "dashboard", label: "Overview" },
+            { id: "heat", label: "Heat Signs" },
+            { id: "breeding", label: "Breeding" },
+            { id: "pregnancy", label: "Pregnancy" },
+            { id: "calving", label: "Births" },
+            { id: "history", label: "Full History" },
           ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => {
-              setTab(key);
-              setActiveForm("none");
-            }}
-            className={cn(
-              "cursor-pointer rounded-control px-3 py-1.5 text-sm font-medium transition-colors",
-              tab === key
-                ? "bg-brand-50 text-brand-600"
-                : "text-muted hover:bg-canvas hover:text-ink",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+        }
+        value={tab}
+        onChange={(next) => {
+          setTab(next);
+          setActiveForm("none");
+        }}
+      />
 
       {(reproState || calvingState) && (
         <Alert

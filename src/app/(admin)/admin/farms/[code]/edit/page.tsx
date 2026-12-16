@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { loadRegions } from "@/features/admin/farmers/data";
+import { loadShedEnvironments } from "@/features/admin/feedback-data";
 import { loadFarmDetail } from "@/features/admin/farms/data";
 import { FarmForm } from "@/features/admin/farms/farm-form";
 import { hasAdminPermission } from "@/features/navigation/admin-navigation";
@@ -24,8 +25,8 @@ export default async function AdminFarmEditPage({
     redirect("/forbidden");
   }
 
-  const [farm, regions] = await Promise.all([loadFarmDetail(code), loadRegions()]);
+  const [farm, regions, shedEnvironments] = await Promise.all([loadFarmDetail(code), loadRegions(), loadShedEnvironments()]);
   if (!farm) notFound();
 
-  return <FarmForm mode="edit" farm={farm} regions={regions} />;
+  return <FarmForm mode="edit" farm={farm} regions={regions} shedEnvironments={shedEnvironments} />;
 }

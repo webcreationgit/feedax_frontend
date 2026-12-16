@@ -252,21 +252,23 @@ export function FarmerReproductionView({
             onSubmit={(event) => submitFarmerAction(event, reproAction)}
             className="space-y-4"
           >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label={t("farmer.panel.selectFarm")} htmlFor="fr-farm">
-                <Select
-                  id="fr-farm"
-                  value={formFarmCode}
-                  onChange={(e) => handleFarmChange(e.target.value)}
-                >
-                  <option value="">{t("farmer.panel.allFarms")}</option>
-                  {pickerOptions.farms.map((farm) => (
-                    <option key={farm.farm_code} value={farm.farm_code}>
-                      {farm.farm_name}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
+            <div className={pickerOptions.farms.length > 1 ? "grid gap-4 sm:grid-cols-2" : ""}>
+              {pickerOptions.farms.length > 1 && (
+                <FormField label={t("farmer.panel.selectFarm")} htmlFor="fr-farm">
+                  <Select
+                    id="fr-farm"
+                    value={formFarmCode}
+                    onChange={(e) => handleFarmChange(e.target.value)}
+                  >
+                    <option value="">{t("farmer.panel.allFarms")}</option>
+                    {pickerOptions.farms.map((farm) => (
+                      <option key={farm.farm_code} value={farm.farm_code}>
+                        {farm.farm_name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              )}
 
               <FormField
                 label={t("farmer.panel.selectAnimal")}
@@ -422,21 +424,23 @@ export function FarmerReproductionView({
               value={selectedMotherAnimal?.animal_type ?? "cow"}
             />
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label={t("farmer.panel.selectFarm")} htmlFor="fc-farm">
-                <Select
-                  id="fc-farm"
-                  value={formFarmCode}
-                  onChange={(e) => handleFarmChange(e.target.value)}
-                >
-                  <option value="">{t("farmer.panel.allFarms")}</option>
-                  {pickerOptions.farms.map((farm) => (
-                    <option key={farm.farm_code} value={farm.farm_code}>
-                      {farm.farm_name}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
+            <div className={pickerOptions.farms.length > 1 ? "grid gap-4 sm:grid-cols-2" : ""}>
+              {pickerOptions.farms.length > 1 && (
+                <FormField label={t("farmer.panel.selectFarm")} htmlFor="fc-farm">
+                  <Select
+                    id="fc-farm"
+                    value={formFarmCode}
+                    onChange={(e) => handleFarmChange(e.target.value)}
+                  >
+                    <option value="">{t("farmer.panel.allFarms")}</option>
+                    {pickerOptions.farms.map((farm) => (
+                      <option key={farm.farm_code} value={farm.farm_code}>
+                        {farm.farm_name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              )}
 
               <FormField
                 label={t("farmer.panel.selectAnimal")}
@@ -593,16 +597,18 @@ export function FarmerReproductionView({
               className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
             >
               <input type="hidden" name="tab" value="history" />
-              <FormField label={t("farmer.panel.selectFarm")} htmlFor="rh-farm">
-                <Select id="rh-farm" name="farm" defaultValue={filters.farmCode ?? ""}>
-                  <option value="">{t("farmer.panel.allFarms")}</option>
-                  {pickerOptions.farms.map((f) => (
-                    <option key={f.farm_code} value={f.farm_code}>
-                      {f.farm_name}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
+              {pickerOptions.farms.length > 1 && (
+                <FormField label={t("farmer.panel.selectFarm")} htmlFor="rh-farm">
+                  <Select id="rh-farm" name="farm" defaultValue={filters.farmCode ?? ""}>
+                    <option value="">{t("farmer.panel.allFarms")}</option>
+                    {pickerOptions.farms.map((f) => (
+                      <option key={f.farm_code} value={f.farm_code}>
+                        {f.farm_name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              )}
 
               <FormField label={t("farmer.panel.selectAnimal")} htmlFor="rh-animal">
                 <Select

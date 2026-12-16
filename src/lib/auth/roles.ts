@@ -10,6 +10,7 @@ export const ADMIN_AREA_ROLES = [
   "admin",
   "manager",
   "data_analyst",
+  "veterinarian",
 ] as const;
 
 export const STAFF_AREA_ROLES = [
@@ -61,6 +62,12 @@ export function canAccessArea(roles: readonly string[], area: RoleArea): boolean
 
 /** The first workspace a signed-in user should land on. */
 export function getHomePath(roles: readonly string[]): string {
+  if (
+    roles.includes("veterinarian") &&
+    !hasAnyRole(roles, ["super_admin", "admin", "manager", "data_analyst"])
+  ) {
+    return "/admin/appointments";
+  }
   if (hasAnyRole(roles, ADMIN_AREA_ROLES)) return "/admin";
   if (hasAnyRole(roles, STAFF_AREA_ROLES)) return "/staff";
   if (roles.includes("farmer")) return "/farmer";

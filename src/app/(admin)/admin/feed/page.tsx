@@ -41,13 +41,25 @@ export default async function AdminFeedPage({
   const selectedFarmerCode = readParam(params.farmer);
   const selectedFarmCode = readParam(params.farm);
   const selectedAnimalCode = readParam(params.animal);
+  const categoryGroup = readParam(params.category);
   const ongoing = readParam(params.ongoing);
   const initialTab = readParam(params.tab);
+
+  if (initialTab === "add") {
+    const createParams = new URLSearchParams();
+    if (selectedFarmerCode) createParams.set("farmer", selectedFarmerCode);
+    if (selectedFarmCode) createParams.set("farm", selectedFarmCode);
+    if (selectedAnimalCode) createParams.set("animal", selectedAnimalCode);
+    if (categoryGroup) createParams.set("category", categoryGroup);
+    const qs = createParams.toString();
+    redirect(qs ? `/admin/feed/create?${qs}` : "/admin/feed/create");
+  }
   const filters = {
     q: readParam(params.q),
     farmerCode: selectedFarmerCode,
     farmCode: selectedFarmCode,
     animalCode: selectedAnimalCode,
+    categoryGroup,
     ongoing,
     page: readPage(params.page),
   };
@@ -62,7 +74,7 @@ export default async function AdminFeedPage({
     farmGroups,
     displaySettings,
   ] = await Promise.all([
-    loadFeedProducts(filters),
+    loadFeedProducts({ q: "", page: 1 }, 100),
     loadFeedCategories(),
     loadFeedBrands(),
     loadMeasurementUnits(),
@@ -87,6 +99,7 @@ export default async function AdminFeedPage({
       initialTab={initialTab}
       overviewSummary={overview.summary}
       recordsResult={overview.records}
+      healthSupplements={overview.healthSupplements}
       filters={filters}
       displaySettings={displaySettings}
       query={compactQuery({
@@ -94,6 +107,7 @@ export default async function AdminFeedPage({
         farmer: selectedFarmerCode,
         farm: selectedFarmCode,
         animal: selectedAnimalCode,
+        category: categoryGroup,
         ongoing,
       })}
     />

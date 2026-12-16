@@ -169,7 +169,8 @@ export async function registerHandler(request: NextRequest): Promise<NextRespons
   if (!body) return jsonError("Invalid request.", 400);
 
   const name = readTrimmedString(body.name, 150);
-  const mobile = readTrimmedString(body.mobile, 16);
+  const mobile = readTrimmedString(body.mobile, 20);
+  const countryCode = readTrimmedString(body.country_code, 3);
   const code = readTrimmedString(body.code, 6);
   const password = readString(body.password, 200);
   const preferredLanguage = body.preferred_language === "en" ? "en" : "ne";
@@ -185,6 +186,7 @@ export async function registerHandler(request: NextRequest): Promise<NextRespons
       body: {
         name,
         mobile,
+        ...(countryCode ? { country_code: countryCode.toUpperCase() } : {}),
         ...(code ? { code } : {}),
         ...(password ? { password, password_confirmation: password } : {}),
         preferred_language: preferredLanguage,

@@ -357,64 +357,47 @@ export function FarmerMilkView({
           >
             <input type="hidden" name="recording_scope" value={scope} />
 
-            {/* Farm Selector */}
+            {pickerOptions.farms.length === 1 ? (
+              <input type="hidden" name="farm_code" value={pickerOptions.farms[0].farm_code} />
+            ) : (
+              <FormField label={t("farmer.panel.selectFarm")} htmlFor="fm-farm" required>
+                <Select
+                  id="fm-farm"
 
-            <FormField label={t("farmer.panel.selectFarm")} htmlFor="fm-farm" required>
-              <Select
-                id="fm-farm"
+                  name="farm_code"
 
-                name="farm_code"
+                  value={formFarmCode}
 
-                value={formFarmCode}
+                  onChange={(e) => handleFarmChange(e.target.value)}
 
-                onChange={(e) => handleFarmChange(e.target.value)}
+                  required
+                >
+                  <option value="">{t("farmer.panel.selectFarm")}</option>
 
-                required
-              >
-                <option value="">{t("farmer.panel.selectFarm")}</option>
-
-                {pickerOptions.farms.map((farm) => (
-                  <option key={farm.farm_code} value={farm.farm_code}>
-                    {farm.farm_name} ({farm.farm_code})
-                  </option>
-                ))}
-              </Select>
-            </FormField>
+                  {pickerOptions.farms.map((farm) => (
+                    <option key={farm.farm_code} value={farm.farm_code}>
+                      {farm.farm_name} ({farm.farm_code})
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            )}
 
             {/* Recording Scope Switch */}
 
             <div className="space-y-1.5">
               <p className="text-xs font-semibold text-ink">{t("admin.columns.type")}</p>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-
-                  onClick={() => setScope("animal")}
-
-                  className={`rounded-xl border px-3 py-2.5 text-sm font-bold transition-colors ${
-                    scope === "animal"
-                      ? "border-brand-600 bg-[#f3fbf7] text-[#008755]"
-                      : "border-line bg-surface text-muted hover:text-ink"
-                  }`}
-                >
-                  {t("farmer.panel.scope.singleAnimal")}
-                </button>
-
-                <button
-                  type="button"
-
-                  onClick={() => setScope("farm")}
-
-                  className={`rounded-xl border px-3 py-2.5 text-sm font-bold transition-colors ${
-                    scope === "farm"
-                      ? "border-brand-600 bg-[#f3fbf7] text-[#008755]"
-                      : "border-line bg-surface text-muted hover:text-ink"
-                  }`}
-                >
-                  {t("farmer.panel.scope.wholeFarm")}
-                </button>
-              </div>
+              <TabStrip
+                ariaLabel={t("admin.columns.type")}
+                items={
+                  [
+                    { id: "animal", label: t("farmer.panel.scope.singleAnimal") },
+                    { id: "farm", label: t("farmer.panel.scope.wholeFarm") },
+                  ] as const
+                }
+                value={scope}
+                onChange={setScope}
+              />
             </div>
 
             {scope === "animal" && (
@@ -637,17 +620,19 @@ export function FarmerMilkView({
             >
               <input type="hidden" name="tab" value="history" />
 
-              <FormField label={t("farmer.panel.selectFarm")} htmlFor="mh-farm">
-                <Select id="mh-farm" name="farm" defaultValue={filters.farmCode ?? ""}>
-                  <option value="">{t("farmer.panel.allFarms")}</option>
+              {pickerOptions.farms.length > 1 && (
+                <FormField label={t("farmer.panel.selectFarm")} htmlFor="mh-farm">
+                  <Select id="mh-farm" name="farm" defaultValue={filters.farmCode ?? ""}>
+                    <option value="">{t("farmer.panel.allFarms")}</option>
 
-                  {pickerOptions.farms.map((f) => (
-                    <option key={f.farm_code} value={f.farm_code}>
-                      {f.farm_name}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
+                    {pickerOptions.farms.map((f) => (
+                      <option key={f.farm_code} value={f.farm_code}>
+                        {f.farm_name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              )}
 
               <FormField label={t("farmer.panel.selectAnimal")} htmlFor="mh-animal">
                 <Select id="mh-animal" name="animal" defaultValue={filters.animalCode}>

@@ -34,14 +34,26 @@ export function formatNumber(
 }
 
 /**
- * Format NPR amounts cleanly for Nepali and English users without decimal clutter
- * unless decimals are present.
+ * Format currency amounts cleanly for Nepali and English users without decimal clutter
+ * unless decimals are present. Supports NPR (default) and INR (for Indian accounts).
  */
-export function formatCurrency(value: number, locale: Locale): string {
+export function formatCurrency(
+  value: number,
+  locale: Locale,
+  currencyCode = "NPR",
+): string {
   const formatted = formatNumber(value, locale, {
     minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
     maximumFractionDigits: 2,
   });
+
+  const code = currencyCode.trim().toUpperCase() || "NPR";
+  if (code === "INR") {
+    return locale === "ne" ? `भा.रु. ${formatted}` : `INR ${formatted}`;
+  }
+  if (code !== "NPR") {
+    return `${code} ${formatted}`;
+  }
 
   return locale === "ne" ? `रु. ${formatted}` : `NPR ${formatted}`;
 }

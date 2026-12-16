@@ -13,13 +13,13 @@ const baseStyles =
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    "bg-brand-600 text-white shadow-card hover:bg-brand-700 active:bg-brand-800",
+    "bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800",
   secondary:
-    "border border-line bg-surface text-ink shadow-card hover:border-line-strong hover:bg-canvas",
+    "border border-line bg-surface text-ink hover:border-line-strong hover:bg-canvas",
   outline:
     "border border-brand-200 bg-surface text-brand-700 hover:border-brand-300 hover:bg-brand-50",
   ghost: "text-muted hover:bg-canvas hover:text-ink",
-  danger: "bg-danger-600 text-white shadow-card hover:bg-danger-700",
+  danger: "bg-danger-600 text-white hover:bg-danger-700",
   dangerSoft: "border border-danger-200 bg-danger-50 text-danger-700 hover:bg-danger-100",
 };
 

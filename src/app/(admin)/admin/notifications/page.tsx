@@ -1,12 +1,15 @@
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import type { Metadata } from "next";
-import Link from "next/link";
 
+import { Card } from "@/components/ui/card";
+import { TabLinkStrip } from "@/components/ui/tabs";
+import { BroadcastForm } from "@/features/admin/notifications-center/broadcast-form";
 import {
+  loadNotificationRules,
   loadNotificationsList,
   loadSentNotifications,
 } from "@/features/admin/notifications-center/data";
-import { BroadcastForm } from "@/features/admin/notifications-center/broadcast-form";
+import { NotificationRulesView } from "@/features/admin/notifications-center/notification-rules-view";
 import { NotificationsInboxQueryView } from "@/features/admin/notifications-center/notifications-inbox-query-view";
 import { SentHistoryQueryTable } from "@/features/admin/notifications-center/sent-history-query-table";
 import {
@@ -22,7 +25,6 @@ import {
   QUERY_STALE_TIME_MS,
 } from "@/lib/query/query-client";
 import { queryKeys } from "@/lib/query/query-keys";
-import { cn } from "@/utils/cn";
 
 export const instant = false;
 export const metadata: Metadata = {
@@ -30,13 +32,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const tabs = ["inbox", "broadcast", "sent"] as const;
+const tabs = ["rules", "logs"] as const;
 type Tab = (typeof tabs)[number];
 
 const tabLabels: Record<Tab, string> = {
-  inbox: "My Inbox",
-  broadcast: "Broadcast",
-  sent: "Sent History",
+  rules: "Rules & Templates",
+  logs: "Notification Logs",
 };
 
 export default async function AdminNotificationsPage({
@@ -52,30 +53,30 @@ export default async function AdminNotificationsPage({
     user.permissions,
     "notification.manage",
   );
-  const tab: Tab =
-    rawTab === "broadcast" || rawTab === "sent"
-      ? canManage
-        ? rawTab
-        : "inbox"
-      : "inbox";
-
   const page = readPage(params.page);
 
-  if (tab === "broadcast" && canManage) {
+  if (!canManage) {
+    const queryClient = makeQueryClient();
+
+    await queryClient.prefetchQuery({
+      queryKey: queryKeys.admin.notifications({ page }),
+      queryFn: () => loadNotificationsList(page),
+      staleTime: QUERY_STALE_TIME_MS.interactive,
+    });
+
     return (
-      <div className="space-y-4">
-        <TabNav active={tab} canManage={canManage} />
-        <BroadcastForm />
-      </div>
+      <HydrationBoundary state={dehydrate(queryClient)}>
+        <NotificationsInboxQueryView page={page} />
+      </HydrationBoundary>
     );
   }
 
-  // Server-prefetch the active tab into the HydrationBoundary so the first
-  // paint already has data; the browser owns every later refetch through the
-  // BFF proxy (instant revisits, background refresh, optimistic mutations).
-  const queryClient = makeQueryClient();
+  const tab: Tab =
+    rawTab === "logs" || rawTab === "sent" || rawTab === "broadcast"
+      ? "logs"
+      : "rules";
 
-  if (tab === "sent" && canManage) {
+  if (tab === "logs") {
     const filters = {
       q: readParam(params.q),
       notificationType: readParam(params.notification_type),
@@ -86,6 +87,8 @@ export default async function AdminNotificationsPage({
       notification_type: filters.notificationType,
     });
 
+    const queryClient = makeQueryClient();
+
     await queryClient.prefetchQuery({
       queryKey: queryKeys.admin.sentNotifications(filters),
       queryFn: () => loadSentNotifications(filters),
@@ -94,7 +97,8 @@ export default async function AdminNotificationsPage({
 
     return (
       <div className="space-y-4">
-        <TabNav active={tab} canManage={canManage} />
+        <NotificationTabNav active={tab} />
+        <BroadcastForm />
         <HydrationBoundary state={dehydrate(queryClient)}>
           <SentHistoryQueryTable filters={filters} query={query} />
         </HydrationBoundary>
@@ -102,46 +106,40 @@ export default async function AdminNotificationsPage({
     );
   }
 
-  await queryClient.prefetchQuery({
-    queryKey: queryKeys.admin.notifications({ page }),
-    queryFn: () => loadNotificationsList(page),
-    staleTime: QUERY_STALE_TIME_MS.interactive,
-  });
+  const groups = await loadNotificationRules();
 
   return (
     <div className="space-y-4">
-      <TabNav active={tab} canManage={canManage} />
-      <HydrationBoundary state={dehydrate(queryClient)}>
-        <NotificationsInboxQueryView page={page} />
-      </HydrationBoundary>
+      <NotificationTabNav active={tab} />
+      {groups === null ? (
+        <Card className="border border-line bg-surface p-5">
+          <p className="text-sm font-semibold text-ink">
+            Notification rules are unavailable.
+          </p>
+          <p className="mt-1 text-xs text-muted">
+            Refresh the page or check that the notification service is running.
+          </p>
+        </Card>
+      ) : (
+        <NotificationRulesView groups={groups} />
+      )}
     </div>
   );
 }
 
-function TabNav({ active, canManage }: { active: Tab; canManage: boolean }) {
-  const visible: Tab[] = canManage ? [...tabs] : ["inbox"];
-
-  if (visible.length < 2) return null;
-
+function NotificationTabNav({ active }: { active: Tab }) {
   return (
-    <nav className="flex flex-wrap gap-2 border-b border-line pb-2" aria-label="Notifications">
-      {visible.map((value) => (
-        <Link
-          key={value}
-          href={
-            value === "inbox" ? "/admin/notifications" : `/admin/notifications?tab=${value}`
-          }
-          aria-current={value === active ? "page" : undefined}
-          className={cn(
-            "rounded-control px-3 py-1.5 text-sm font-medium transition-colors",
-            value === active
-              ? "bg-brand-50 text-brand-600"
-              : "text-muted hover:bg-canvas hover:text-ink",
-          )}
-        >
-          {tabLabels[value]}
-        </Link>
-      ))}
-    </nav>
+    <TabLinkStrip
+      ariaLabel="Notifications"
+      activeId={active}
+      items={tabs.map((value) => ({
+        id: value,
+        label: tabLabels[value],
+        href:
+          value === "rules"
+            ? "/admin/notifications"
+            : `/admin/notifications?tab=${value}`,
+      }))}
+    />
   );
 }

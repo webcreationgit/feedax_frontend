@@ -11,7 +11,7 @@ export function Card({ padded = true, className, ...props }: CardProps) {
   return (
     <div
       className={cn(
-        "rounded-card border border-line bg-surface shadow-card",
+        "rounded-card border border-line bg-surface",
         padded && "p-5 sm:p-6",
         className,
       )}

@@ -284,8 +284,8 @@ export function FarmerFarmDetailView({
             {t("farmer.panel.recordMilk")}
           </Link>
           <Link
-            href={`/farmer/feed?tab=add&farm=${encodedFarm}`}
-            className="font-semibold text-brand-600 hover:underline"
+            href={`/farmer/feed/create?farm=${encodedFarm}`}
+            className="font-semibold text-brand-800 hover:underline"
           >
             {t("farmer.panel.addFeed")}
           </Link>

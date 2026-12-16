@@ -7,6 +7,7 @@ import { useActionState, useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { TabStrip } from "@/components/ui/tabs";
 import type { DataTableColumn } from "@/components/ui/data-table";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -291,32 +292,21 @@ export function LoyaltyManagementView({
         <Alert tone={feedback.ok ? "success" : "danger"}>{feedback.text}</Alert>
       )}
 
-      <div className="flex flex-wrap gap-2 border-b border-line pb-2">
-        {(
+      <TabStrip
+        ariaLabel={t("admin.nav.loyalty")}
+        items={
           [
-            ["levels", `${t("admin.loyalty.tabLevels")} (${levels.length})`],
-            ["benefits", `${t("admin.loyalty.tabBenefits")} (${benefits.length})`],
-            ["recognition", `${t("admin.loyalty.tabRecognition")}`],
+            { id: "levels", label: `${t("admin.loyalty.tabLevels")} (${levels.length})` },
+            { id: "benefits", label: `${t("admin.loyalty.tabBenefits")} (${benefits.length})` },
+            { id: "recognition", label: t("admin.loyalty.tabRecognition") },
           ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => {
-              setTab(key);
-              setShowCreate(false);
-            }}
-            className={cn(
-              "cursor-pointer rounded-control px-3 py-1.5 text-sm font-medium transition-colors",
-              tab === key
-                ? "bg-brand-50 text-brand-600"
-                : "text-muted hover:bg-canvas hover:text-ink",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+        }
+        value={tab}
+        onChange={(next) => {
+          setTab(next);
+          setShowCreate(false);
+        }}
+      />
 
       {showCreate && tab === "levels" && (
         <Card className="border border-line bg-surface p-5">

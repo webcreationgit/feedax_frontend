@@ -14,15 +14,20 @@ const items = farmerNavigation.flatMap((section) => section.items);
 describe("farmer navigation", () => {
   it("links only to routes the farmer panel implements", () => {
     expect(items.filter((item) => item.href).map((item) => item.href)).toEqual([
+      "/farmer",
       "/farmer/assistant",
       "/farmer/farms",
       "/farmer/animals",
       "/farmer/milk",
+      "/farmer/milk-sales",
       "/farmer/feed",
       "/farmer/health",
       "/farmer/reproduction",
+      "/farmer/appointments",
+      "/farmer/reports",
       "/farmer/notifications",
       "/farmer/support",
+      "/farmer/subscription",
       "/farmer/profile",
     ]);
   });
@@ -35,17 +40,32 @@ describe("farmer navigation", () => {
 
   it("keeps the mobile bar to four tabs plus the More sheet", () => {
     expect(farmerBottomNavigation.map((item) => item.href)).toEqual([
-      "/farmer/farms",
-      "/farmer/animals",
+      "/farmer",
       "/farmer/milk",
       "/farmer/feed",
+      "/farmer/animals",
     ]);
+    expect(farmerMoreNavigation.some((item) => item.href === "/farmer/farms")).toBe(
+      true,
+    );
+    expect(farmerMoreNavigation.some((item) => item.href === "/farmer/milk-sales")).toBe(
+      true,
+    );
     expect(farmerMoreNavigation.some((item) => item.href === "/farmer/health")).toBe(
       true,
     );
     expect(
       farmerMoreNavigation.some((item) => item.href === "/farmer/reproduction"),
     ).toBe(true);
+    expect(
+      farmerMoreNavigation.some((item) => item.href === "/farmer/appointments"),
+    ).toBe(true);
+    expect(
+      farmerMoreNavigation.some((item) => item.href === "/farmer/subscription"),
+    ).toBe(true);
+    expect(farmerMoreNavigation.some((item) => item.href === "/farmer/reports")).toBe(
+      true,
+    );
     expect(farmerMoreNavigation.some((item) => item.href === "/farmer/support")).toBe(
       true,
     );

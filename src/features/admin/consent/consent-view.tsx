@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { TabStrip } from "@/components/ui/tabs";
 import type { DataTableColumn } from "@/components/ui/data-table";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -191,29 +192,18 @@ export function ConsentPrivacyView({
         <Alert tone={feedback.ok ? "success" : "danger"}>{feedback.text}</Alert>
       )}
 
-      <div className="flex flex-wrap gap-2 border-b border-line pb-2">
-        {(
+      <TabStrip
+        ariaLabel={t("admin.consent.title")}
+        items={
           [
-            ["types", `${t("admin.consent.tabTypes")} (${consentTypes.length})`],
-            ["requests", t("admin.consent.tabPrivacy")],
-            ["retention", `Retention Policies (${policies.length})`],
+            { id: "types", label: `${t("admin.consent.tabTypes")} (${consentTypes.length})` },
+            { id: "requests", label: t("admin.consent.tabPrivacy") },
+            { id: "retention", label: `Retention Policies (${policies.length})` },
           ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={cn(
-              "cursor-pointer rounded-control px-3 py-1.5 text-sm font-medium transition-colors",
-              tab === key
-                ? "bg-brand-50 text-brand-600"
-                : "text-muted hover:bg-canvas hover:text-ink",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+        }
+        value={tab}
+        onChange={setTab}
+      />
 
       {tab === "types" && (
         <Card padded={false} className="overflow-hidden border border-line bg-surface">

@@ -27,6 +27,12 @@ export interface AdminFeedProduct {
   id: number;
   product_name: string;
   product_name_ne: string | null;
+  product_code?: string | null;
+  applicable_species?: string[] | null;
+  approved_usage?: string | null;
+  packaging_info?: string | null;
+  display_order?: number | null;
+  image_path?: string | null;
   brand: { id: number; brand_name: string; brand_type: string | null } | null;
   category: { id: number; name_ne: string; name_en: string; kind: string | null } | null;
   is_feedax_product: boolean;
@@ -72,9 +78,23 @@ export interface AdminFeedOverviewSummary {
   farms_using_feed: number;
   product_usage: Array<{
     feed_name: string;
+    unit?: string;
     record_count: number;
     total_daily: number;
   }>;
+}
+
+export interface AdminFeedSupplementUsage {
+  id: number;
+  record_date: string | null;
+  farm_code: string | null;
+  farm_name: string | null;
+  animal: { animal_code: string; animal_name: string | null } | null;
+  product: { id: number; product_name: string; product_name_ne: string | null } | null;
+  product_name: string | null;
+  quantity: number | null;
+  measurement_unit: { id: number; unit_symbol: string } | null;
+  notes: string | null;
 }
 
 export interface AdminFeedFilters {
@@ -83,5 +103,6 @@ export interface AdminFeedFilters {
   farmerCode?: string;
   farmCode?: string;
   animalCode?: string;
+  categoryGroup?: string;
   ongoing?: string;
 }

@@ -271,7 +271,7 @@ export function FarmerAnimalDetailsView({
                 {t("farmer.panel.recordMilk")}
               </Link>
               <Link
-                href={`/farmer/feed?tab=add&farm=${encodedFarm}&animal=${encodedAnimal}`}
+                href={`/farmer/feed/create?farm=${encodedFarm}&animal=${encodedAnimal}`}
                 className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800 hover:bg-amber-100"
               >
                 <ClipboardList className="size-4" aria-hidden="true" />
@@ -363,8 +363,8 @@ export function FarmerAnimalDetailsView({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-ink">{t("farmer.nav.feed")}</h2>
             <Link
-              href={`/farmer/feed?tab=add&farm=${encodedFarm}&animal=${encodedAnimal}`}
-              className="rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-[#008f5b]"
+              href={`/farmer/feed/create?farm=${encodedFarm}&animal=${encodedAnimal}`}
+              className="rounded-xl bg-brand-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-brand-900"
             >
               + {t("farmer.panel.addFeed")}
             </Link>

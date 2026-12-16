@@ -145,6 +145,7 @@ export interface AdminFarmerAssignmentRow {
 }
 
 export interface AdminFarmDetail extends AdminFarmRow {
+  shed_environment_id?: number | null;
   milk_recording_mode: string | null;
   established_date: string | null;
   notes: string | null;

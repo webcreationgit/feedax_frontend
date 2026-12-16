@@ -148,7 +148,7 @@ export function FarmerDashboardView({ data }: { data: FarmerDashboardData }) {
       tone: "bg-[#e9f8f1] text-[#008755] border-[#bfe8d3] hover:bg-[#daf3e7]",
     },
     {
-      href: "/farmer/feed?tab=add",
+      href: "/farmer/feed/create",
       label: t("farmer.panel.addFeed"),
       icon: ClipboardList,
       tone: "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100",

@@ -13,7 +13,7 @@ export function Select({ className, invalid = false, children, ...props }: Selec
         aria-invalid={invalid || undefined}
         className={fieldStyles({
           invalid,
-          className: cn("h-9 appearance-none pr-9", className),
+          className: cn("min-h-10 appearance-none pr-9", className),
         })}
         {...props}
       >

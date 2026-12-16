@@ -11,7 +11,7 @@
   --font-sidebar:
     var(--font-nunito), "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
-  /* Brand — agricultural green */
+  /* Brand — agricultural green + dark forest theme */
   --color-brand-50: #ecfdf3;
   --color-brand-100: #d1fadf;
   --color-brand-200: #a6f4c5;
@@ -22,6 +22,7 @@
   --color-brand-700: #027a48;
   --color-brand-800: #05603a;
   --color-brand-900: #054f31;
+  --color-brand-950: #033521;
 
   /* Surfaces and text */
   --color-canvas: #f5f7f8;
@@ -58,8 +59,8 @@
   --shadow-elevated: 0 12px 32px rgba(16, 24, 40, 0.12);
 
   /* Shape — one radius scale for the whole application. */
-  --radius-card: 0.75rem;
-  --radius-control: 0.5rem;
+  --radius-card: 0.25rem;
+  --radius-control: 0rem;
 }
 
 @layer base {

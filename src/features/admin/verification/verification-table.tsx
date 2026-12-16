@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import type { DataTableColumn } from "@/components/ui/data-table";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
+import { TabLinkStrip } from "@/components/ui/tabs";
 import {
   RestronpSnCell,
   RestronpStatusPill,
@@ -206,21 +207,17 @@ export function VerificationTable({
         <p className="text-xs text-muted">{t("verify.description")}</p>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-line pb-2">
-        {tabs.map((tab) => (
-          <Link
-            key={tab.key}
-            href={`/admin/farmer-verifications?status=${tab.status}`}
-            className={
-              status === tab.status
-                ? "rounded-control bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-700"
-                : "rounded-control px-3 py-1.5 text-sm font-medium text-muted hover:bg-canvas hover:text-ink"
-            }
-          >
-            {t(tab.labelKey)}
-          </Link>
-        ))}
-        <span className="ml-auto self-center text-xs text-muted">{total}</span>
+      <div className="space-y-2">
+        <TabLinkStrip
+          ariaLabel={t("verify.title")}
+          activeId={status}
+          items={tabs.map((tab) => ({
+            id: tab.status,
+            label: t(tab.labelKey),
+            href: `/admin/farmer-verifications?status=${tab.status}`,
+          }))}
+        />
+        <p className="text-right text-xs text-muted">{total}</p>
       </div>
 
       {feedback && (

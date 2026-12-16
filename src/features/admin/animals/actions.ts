@@ -351,6 +351,16 @@ export async function createHealthRecordAction(
     {
       record_date: String(formData.get("record_date") ?? "").trim(),
       health_category: String(formData.get("health_category") ?? "checkup"),
+      record_kind: String(formData.get("record_kind") ?? "").trim() || undefined,
+      feed_product_id: String(formData.get("feed_product_id") ?? "").trim()
+        ? Number(formData.get("feed_product_id"))
+        : undefined,
+      quantity: String(formData.get("quantity") ?? "").trim()
+        ? Number(formData.get("quantity"))
+        : undefined,
+      measurement_unit_id: String(formData.get("measurement_unit_id") ?? "").trim()
+        ? Number(formData.get("measurement_unit_id"))
+        : undefined,
       health_status: String(formData.get("health_status") ?? "").trim() || undefined,
       symptoms_observed:
         String(formData.get("symptoms_observed") ?? "").trim() || undefined,

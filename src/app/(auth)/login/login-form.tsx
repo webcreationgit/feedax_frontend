@@ -11,13 +11,14 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
+import { Select } from "@/components/ui/select";
+import { TabStrip } from "@/components/ui/tabs";
 import { useTranslation } from "@/hooks/use-translation";
 import { AuthClientError, postAuth } from "@/lib/auth/client";
 import type { AuthResponse } from "@/lib/auth/types";
 import type { TranslationKey } from "@/lib/i18n";
-import { normalizeNepalMobile } from "@/lib/nepal-mobile";
 import { resetBrowserQueryClient } from "@/lib/query/query-client";
-import { cn } from "@/utils/cn";
+import { CountryFlag } from "@/components/common/country-flag";
 
 type LoginMode = "password" | "otp";
 type LoginStep = "credentials" | "twoFactor";
@@ -25,6 +26,62 @@ type FieldName = "mobile" | "password" | "code";
 type FieldErrors = Partial<Record<FieldName, TranslationKey>>;
 
 const OTP_PATTERN = /^[0-9]{6}$/;
+
+interface LoginCountryOption {
+  code: string;
+  name_en: string;
+  name_ne: string;
+  calling_code: string;
+  flag_emoji?: string | null;
+  mobile_regex: string;
+  is_default: boolean;
+}
+
+const FALLBACK_LOGIN_COUNTRIES: LoginCountryOption[] = [
+  {
+    code: "NP",
+    name_en: "Nepal",
+    name_ne: "नेपाल",
+    calling_code: "+977",
+    flag_emoji: "🇳🇵",
+    mobile_regex: "9[6-9][0-9]{8}",
+    is_default: true,
+  },
+  {
+    code: "IN",
+    name_en: "India",
+    name_ne: "भारत",
+    calling_code: "+91",
+    flag_emoji: "🇮🇳",
+    mobile_regex: "[6-9][0-9]{9}",
+    is_default: false,
+  },
+];
+
+function normalizeLoginMobile(raw: string, country: LoginCountryOption | null): string | null {
+  const cleaned = raw.trim().replace(/[\s\-()]+/g, "");
+  if (!cleaned) return null;
+
+  // Allow existing users from deactivated countries to sign in with full E.164 (+91..., +977...).
+  if (/^\+[1-9][0-9]{7,14}$/.test(cleaned)) {
+    return cleaned;
+  }
+
+  if (!country) return null;
+  const calling = country.calling_code.replace(/^\+/, "");
+  let national = cleaned.startsWith("+") ? cleaned.slice(1) : cleaned;
+  if (national.startsWith(calling)) national = national.slice(calling.length);
+  national = national.replace(/^0+/, "");
+
+  try {
+    const pattern = new RegExp(`^${country.mobile_regex}$`);
+    if (!pattern.test(national)) return null;
+  } catch {
+    if (!/^[0-9]{8,12}$/.test(national)) return null;
+  }
+
+  return `+${calling}${national}`;
+}
 
 interface LoginFormProps {
   nextPath: string | null;
@@ -79,9 +136,12 @@ function mapAuthError(
 }
 
 export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const isNe = locale === "ne";
   const router = useRouter();
 
+  const [countries, setCountries] = useState<LoginCountryOption[]>(FALLBACK_LOGIN_COUNTRIES);
+  const [countryCode, setCountryCode] = useState("NP");
   const [mode, setMode] = useState<LoginMode>("password");
   const [step, setStep] = useState<LoginStep>("credentials");
   const [mobile, setMobile] = useState("");
@@ -95,6 +155,30 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
   const [formError, setFormError] = useState<TranslationKey | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [successMessage, setSuccessMessage] = useState<TranslationKey | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/public/countries", {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    })
+      .then((res) => (res.ok ? (res.json() as Promise<{ countries?: LoginCountryOption[] }>) : null))
+      .then((payload) => {
+        if (!active || !payload || !Array.isArray(payload.countries) || payload.countries.length === 0) return;
+        setCountries(payload.countries);
+        const def = payload.countries.find((c) => c.is_default) ?? payload.countries[0];
+        if (def) setCountryCode(def.code);
+      })
+      .catch(() => {
+        // Keep safe defaults when public countries lookup fails temporarily.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selectedCountry =
+    countries.find((c) => c.code === countryCode) ?? countries[0] ?? FALLBACK_LOGIN_COUNTRIES[0];
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -198,7 +282,7 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
 
     clearMessages();
 
-    const normalizedMobile = normalizeNepalMobile(mobile);
+    const normalizedMobile = normalizeLoginMobile(mobile, selectedCountry);
 
     if (step === "credentials" && !normalizedMobile) {
       setFieldErrors({ mobile: "auth.error.mobileInvalid" });
@@ -308,29 +392,18 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
         )}
 
         {!isTwoFactor && otpEnabled && (
-          <div
-            role="group"
-            aria-label={t("auth.mode.label")}
-            className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-canvas p-1"
-          >
-            {(["password", "otp"] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={effectiveMode === value}
-                disabled={pending}
-                onClick={() => switchMode(value)}
-                className={cn(
-                  "rounded-md px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:opacity-50",
-                  effectiveMode === value
-                    ? "bg-surface text-ink shadow-card"
-                    : "text-muted hover:text-ink",
-                )}
-              >
-                {t(value === "password" ? "auth.mode.password" : "auth.mode.otp")}
-              </button>
-            ))}
-          </div>
+          <TabStrip
+            ariaLabel={t("auth.mode.label")}
+            className="mt-5"
+            items={
+              [
+                { id: "password", label: t("auth.mode.password") },
+                { id: "otp", label: t("auth.mode.otp") },
+              ] as const
+            }
+            value={effectiveMode}
+            onChange={switchMode}
+          />
         )}
 
         <form className="mt-6 space-y-4" method="post" onSubmit={handleSubmit} noValidate>
@@ -391,27 +464,69 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
             </>
           ) : (
             <>
+              {countries.length > 1 && (
+                <FormField
+                  label={isNe ? "देश" : "Country"}
+                  htmlFor="login-country"
+                >
+                  <Select
+                    id="login-country"
+                    value={selectedCountry?.code ?? "NP"}
+                    disabled={pending || (effectiveMode === "otp" && otpSent)}
+                    onChange={(event) => {
+                      setCountryCode(event.target.value);
+                      setFieldErrors({});
+                    }}
+                  >
+                    {countries.map((country) => (
+                      <option key={country.code} value={country.code}>
+                        {isNe ? country.name_ne : country.name_en} ({country.calling_code})
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              )}
+
               <FormField
                 label={t("auth.mobile.label")}
                 htmlFor="login-mobile"
-                hint={t("auth.mobile.hint")}
+                hint={
+                  selectedCountry?.code === "IN"
+                    ? isNe
+                      ? "१० अङ्कको भारतीय मोबाइल नम्बर लेख्नुहोस्"
+                      : "Enter your 10-digit Indian mobile number"
+                    : t("auth.mobile.hint")
+                }
                 error={errorText(fieldErrors.mobile)}
                 required
               >
-                <Input
-                  id="login-mobile"
-                  name="mobile"
-                  type="tel"
-                  value={mobile}
-                  onChange={(event) => setMobile(event.target.value)}
-                  autoComplete="tel"
-                  inputMode="tel"
-                  dir="ltr"
-                  placeholder={t("auth.mobile.placeholder")}
-                  disabled={pending || (effectiveMode === "otp" && otpSent)}
-                  invalid={Boolean(fieldErrors.mobile)}
-                  required
-                />
+                <div className="flex items-stretch gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex shrink-0 items-center rounded-xl border border-line bg-canvas px-3 text-sm font-semibold text-ink"
+                  >
+                    <CountryFlag
+                      code={selectedCountry?.code}
+                      label={selectedCountry ? (isNe ? selectedCountry.name_ne : selectedCountry.name_en) : "Nepal"}
+                      className="mr-1.5"
+                    />
+                    {selectedCountry?.calling_code ?? "+977"}
+                  </span>
+                  <Input
+                    id="login-mobile"
+                    name="mobile"
+                    type="tel"
+                    value={mobile}
+                    onChange={(event) => setMobile(event.target.value)}
+                    autoComplete="tel"
+                    inputMode="tel"
+                    dir="ltr"
+                    placeholder={selectedCountry?.code === "IN" ? "9876543210" : t("auth.mobile.placeholder")}
+                    disabled={pending || (effectiveMode === "otp" && otpSent)}
+                    invalid={Boolean(fieldErrors.mobile)}
+                    required
+                  />
+                </div>
               </FormField>
 
               {effectiveMode === "password" ? (
@@ -474,7 +589,7 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
                     size="sm"
                     disabled={pending || cooldown > 0}
                     onClick={() => {
-                      const normalized = normalizeNepalMobile(mobile);
+                      const normalized = normalizeLoginMobile(mobile, selectedCountry);
                       if (!normalized) {
                         setFieldErrors({ mobile: "auth.error.mobileInvalid" });
                         return;

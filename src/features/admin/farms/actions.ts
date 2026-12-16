@@ -27,6 +27,9 @@ export async function createFarmAction(
     owner_farmer_code: ownerCodeRaw || undefined,
     owner_farmer_id: !ownerCodeRaw && ownerIdRaw ? Number(ownerIdRaw) : undefined,
     farm_name: String(formData.get("farm_name") ?? "").trim(),
+    shed_environment_id: String(formData.get("shed_environment_id") ?? "").trim()
+      ? Number(formData.get("shed_environment_id"))
+      : undefined,
     farm_type: String(formData.get("farm_type") ?? "").trim() || "dairy",
     milk_recording_mode:
       String(formData.get("milk_recording_mode") ?? "").trim() || undefined,
@@ -84,6 +87,9 @@ export async function updateFarmAction(
 
   const body: Record<string, unknown> = {
     farm_name: String(formData.get("farm_name") ?? "").trim(),
+    shed_environment_id: String(formData.get("shed_environment_id") ?? "").trim()
+      ? Number(formData.get("shed_environment_id"))
+      : null,
     farm_type: String(formData.get("farm_type") ?? "").trim() || null,
     milk_recording_mode: String(formData.get("milk_recording_mode") ?? "").trim() || null,
     livestock_capacity: capacityRaw ? Number(capacityRaw) : null,

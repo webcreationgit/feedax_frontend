@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
-
 import { Alert } from "@/components/ui/alert";
-import { buttonStyles } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { TabLinkStrip } from "@/components/ui/tabs";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatBusinessDate } from "@/lib/i18n/format";
 
@@ -16,35 +14,17 @@ import type { AdminDashboardData } from "./types";
 function PeriodFilter({ days }: { days: number }) {
   const { t } = useTranslation();
   const periods = [
-    { days: 7, label: t("dash.period7"), href: "/admin" },
-    { days: 30, label: t("dash.period30"), href: "/admin?days=30" },
+    { id: "7", label: t("dash.period7"), href: "/admin" },
+    { id: "30", label: t("dash.period30"), href: "/admin?days=30" },
   ] as const;
 
   return (
-    <div
-      role="group"
-      aria-label={t("dash.periodFilter")}
-      className="inline-flex rounded-lg border border-line bg-surface p-0.5"
-    >
-      {periods.map((period) => {
-        const active = period.days === days;
-
-        return (
-          <Link
-            key={period.days}
-            href={period.href}
-            aria-current={active ? "page" : undefined}
-            className={buttonStyles({
-              variant: active ? "secondary" : "ghost",
-              size: "sm",
-              className: active ? "shadow-none" : "",
-            })}
-          >
-            {period.label}
-          </Link>
-        );
-      })}
-    </div>
+    <TabLinkStrip
+      ariaLabel={t("dash.periodFilter")}
+      activeId={String(days)}
+      className="w-auto"
+      items={periods}
+    />
   );
 }
 

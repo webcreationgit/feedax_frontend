@@ -8,6 +8,7 @@ import { FarmerFarmAnimalPicker } from "@/components/common/farmer-farm-animal-p
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { TabStrip } from "@/components/ui/tabs";
 import type { DataTableColumn } from "@/components/ui/data-table";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -584,31 +585,20 @@ export function MilkManagementView({
         </Card>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-line pb-2">
-        {(
+      <TabStrip
+        ariaLabel="Milk sections"
+        items={
           [
-            ["dashboard", "Overview"],
-            ["records", "Milk Records"],
-            ...(canWrite ? ([['add', 'Add Milk Record']] as const) : []),
-            ["history", "Milk History"],
-            ["reports", "Reports"],
-          ] as ReadonlyArray<readonly [MilkTab, string]>
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={cn(
-              "cursor-pointer rounded-control px-3 py-1.5 text-sm font-medium transition-colors",
-              tab === key
-                ? "bg-brand-50 text-brand-600"
-                : "text-muted hover:bg-canvas hover:text-ink",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+            { id: "dashboard", label: "Overview" },
+            { id: "records", label: "Milk Records" },
+            ...(canWrite ? ([{ id: "add", label: "Add Milk Record" }] as const) : []),
+            { id: "history", label: "Milk History" },
+            { id: "reports", label: "Reports" },
+          ] as ReadonlyArray<{ id: MilkTab; label: string }>
+        }
+        value={tab}
+        onChange={setTab}
+      />
 
       {editingRecord && (
         <Card className="border border-line bg-surface p-5">

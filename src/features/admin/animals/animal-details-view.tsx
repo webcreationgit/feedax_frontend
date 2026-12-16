@@ -11,6 +11,7 @@ import { PhotoUploadControl } from "@/components/common/photo-upload";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { TabStrip } from "@/components/ui/tabs";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { FormField } from "@/components/ui/form-field";
@@ -496,41 +497,30 @@ export function AnimalDetailsView({
         <Alert tone={feedback.ok ? "success" : "danger"}>{feedback.text}</Alert>
       )}
 
-      <div className="flex flex-wrap gap-2 border-b border-line pb-2">
-        {(
+      <TabStrip
+        ariaLabel="Animal sections"
+        items={
           [
-            ["overview", "Overview"],
-            ["feed", `Feed History (${feedRecords.length})`],
-            [
-              "health",
-              `Health History (${healthRecords.length + vaccinations.length})`,
-            ],
-            [
-              "reproduction",
-              `Reproduction History (${reproductiveRecords.length + calvingRecords.length})`,
-            ],
-            ["milk", `Milk Production (${milkRecent.length})`],
-            [
-              "activity",
-              `Activity History (${statusHistory.length + ownershipHistory.length})`,
-            ],
+            { id: "overview", label: "Overview" },
+            { id: "feed", label: `Feed History (${feedRecords.length})` },
+            {
+              id: "health",
+              label: `Health History (${healthRecords.length + vaccinations.length})`,
+            },
+            {
+              id: "reproduction",
+              label: `Reproduction History (${reproductiveRecords.length + calvingRecords.length})`,
+            },
+            { id: "milk", label: `Milk Production (${milkRecent.length})` },
+            {
+              id: "activity",
+              label: `Activity History (${statusHistory.length + ownershipHistory.length})`,
+            },
           ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={cn(
-              "cursor-pointer rounded-control px-3 py-1.5 text-sm font-medium transition-colors",
-              tab === key
-                ? "bg-brand-50 text-brand-600"
-                : "text-muted hover:bg-canvas hover:text-ink",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+        }
+        value={tab}
+        onChange={setTab}
+      />
 
       {tab === "overview" && (
         <div className="space-y-5">

@@ -13,7 +13,7 @@ afterEach(() => {
 
 describe("setConsentDecision", () => {
   it("posts the decision to the farmer's own consent endpoint", async () => {
-    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => ({
+    const fetchMock = vi.fn<(_url: string, _init: RequestInit) => Promise<unknown>>(async () => ({
       ok: true,
       status: 201,
       headers: new Headers(),

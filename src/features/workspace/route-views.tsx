@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { AnimalDetailsView } from "@/features/admin/animals/animal-details-view";
 import {
@@ -162,6 +162,15 @@ export async function SharedFeedWorkspace({
   const ongoing = readParam(params.ongoing);
   const initialTab = readParam(params.tab);
 
+  if (initialTab === "add") {
+    const createParams = new URLSearchParams();
+    if (selectedFarmerCode) createParams.set("farmer", selectedFarmerCode);
+    if (requestedFarm) createParams.set("farm", requestedFarm);
+    if (selectedAnimalCode) createParams.set("animal", selectedAnimalCode);
+    const qs = createParams.toString();
+    redirect(qs ? `${basePath}/create?${qs}` : `${basePath}/create`);
+  }
+
   const [pickerOptions, session] = await Promise.all([
     loadLivestockPickerOptions(),
     getSession(),
@@ -192,7 +201,7 @@ export async function SharedFeedWorkspace({
     farmGroups,
     displaySettings,
   ] = await Promise.all([
-    loadFeedProducts(filters),
+    loadFeedProducts({ q: "", page: 1 }, 100),
     loadFeedCategories(),
     loadFeedBrands(),
     loadMeasurementUnits(),

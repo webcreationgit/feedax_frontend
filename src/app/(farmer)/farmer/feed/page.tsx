@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import type { AdminAnimalGroup } from "@/features/admin/animals/types";
-import { loadFarmAnimalGroups } from "@/features/admin/farms/data";
 import {
-  loadFeedCategories,
   loadFeedOverview,
-  loadFeedProducts,
   loadMeasurementUnits,
 } from "@/features/admin/feed/data";
 import {
@@ -15,7 +12,6 @@ import {
   type AdminSearchParams,
 } from "@/features/admin/params";
 import { loadLivestockPickerOptions } from "@/features/admin/picker-data";
-import { loadDisplaySettings } from "@/features/admin/settings/data";
 import { FarmerFeedView } from "@/features/farmer/farmer-feed-view";
 import { requireRole } from "@/lib/auth/session";
 
@@ -33,55 +29,49 @@ export default async function FarmerFeedPage({
   await requireRole("farmer", "/farmer/feed");
   const params = await searchParams;
 
+  if (readParam(params.tab) === "add") {
+    const createParams = new URLSearchParams();
+    const farm = readParam(params.farm);
+    const animal = readParam(params.animal);
+    const category = readParam(params.category);
+    if (farm) createParams.set("farm", farm);
+    if (animal) createParams.set("animal", animal);
+    if (category) createParams.set("category", category);
+    const qs = createParams.toString();
+    redirect(qs ? `/farmer/feed/create?${qs}` : "/farmer/feed/create");
+  }
+
   const filters = {
     q: readParam(params.q),
     farmCode: readParam(params.farm),
     animalCode: readParam(params.animal),
+    categoryGroup: readParam(params.category),
     ongoing: readParam(params.ongoing),
     page: readPage(params.page),
   };
 
-  const [pickerOptions, feedOverview, productsRes, categories, units, displaySettings] =
-    await Promise.all([
-      loadLivestockPickerOptions(),
-      loadFeedOverview(filters),
-      loadFeedProducts({ q: "", page: 1 }),
-      loadFeedCategories(),
-      loadMeasurementUnits(),
-      loadDisplaySettings(),
-    ]);
-
-  const groupEntries = await Promise.all(
-    pickerOptions.farms.map(async (f) => {
-      const groups = await loadFarmAnimalGroups(f.farm_code);
-      return [f.farm_code, groups] as [string, AdminAnimalGroup[]];
-    }),
-  );
-  const farmGroupsMap: Record<string, AdminAnimalGroup[]> =
-    Object.fromEntries(groupEntries);
+  const [pickerOptions, feedOverview, units] = await Promise.all([
+    loadLivestockPickerOptions(),
+    loadFeedOverview(filters),
+    loadMeasurementUnits(),
+  ]);
 
   const query = compactQuery({
-    tab: readParam(params.tab),
     q: filters.q,
     farm: filters.farmCode,
     animal: filters.animalCode,
+    category: filters.categoryGroup,
     ongoing: filters.ongoing,
   });
 
   return (
     <FarmerFeedView
       pickerOptions={pickerOptions}
-      farmGroupsMap={farmGroupsMap}
       recordsResult={feedOverview.records}
-      feedProducts={productsRes.status === "ok" ? productsRes.rows : []}
-      feedCategories={categories}
+      healthSupplements={feedOverview.healthSupplements}
       measurementUnits={units}
       filters={filters}
       query={query}
-      initialFarmCode={filters.farmCode ?? ""}
-      initialAnimalCode={filters.animalCode ?? ""}
-      initialTab={readParam(params.tab)}
-      displaySettings={displaySettings}
     />
   );
 }

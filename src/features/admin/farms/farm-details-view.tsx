@@ -8,6 +8,7 @@ import { useActionState, useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { TabStrip } from "@/components/ui/tabs";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -215,32 +216,21 @@ export function FarmDetailsView({
         <Alert tone={feedback.ok ? "success" : "danger"}>{feedback.text}</Alert>
       )}
 
-      <div className="flex flex-wrap gap-2 border-b border-line pb-2">
-        {(
+      <TabStrip
+        ariaLabel={farm.farm_name}
+        items={
           [
-            ["overview", t("admin.farm.tab.overview")],
-            ["animals", `${t("admin.farm.tab.animals")} (${animals.length})`],
-            ["milk", t("admin.farm.tab.milk")],
-            ["feed", t("admin.farm.tab.feed")],
-            ["groups", `Animal Groups (${groups.length})`],
-            ["access", `${t("admin.farm.tab.access")} (${accessList.length})`],
+            { id: "overview", label: t("admin.farm.tab.overview") },
+            { id: "animals", label: `${t("admin.farm.tab.animals")} (${animals.length})` },
+            { id: "milk", label: t("admin.farm.tab.milk") },
+            { id: "feed", label: t("admin.farm.tab.feed") },
+            { id: "groups", label: `Animal Groups (${groups.length})` },
+            { id: "access", label: `${t("admin.farm.tab.access")} (${accessList.length})` },
           ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={cn(
-              "cursor-pointer rounded-control px-3 py-1.5 text-sm font-medium transition-colors",
-              tab === key
-                ? "bg-brand-50 text-brand-600"
-                : "text-muted hover:bg-canvas hover:text-ink",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+        }
+        value={tab}
+        onChange={setTab}
+      />
 
       {tab === "overview" && (
         <Card className="border border-line bg-surface p-5">

@@ -2,10 +2,12 @@ import type { TranslationKey } from "@/lib/i18n";
 
 export type FarmerNavIcon =
   | "dashboard"
+  | "assistant"
   | "profile"
   | "farms"
   | "animals"
   | "milk"
+  | "milkSales"
   | "feed"
   | "health"
   | "reproduction"
@@ -15,6 +17,8 @@ export type FarmerNavIcon =
   | "help"
   | "feedback"
   | "settings"
+  | "subscription"
+  | "reports"
   | "logout";
 
 export interface FarmerNavigationItem {
@@ -42,7 +46,8 @@ export const farmerNavigation: readonly FarmerNavigationSection[] = [
   {
     titleKey: "farmer.nav.myFarm",
     items: [
-      { href: "/farmer/assistant", labelKey: "farmer.nav.assistant", icon: "help" },
+      { href: "/farmer", labelKey: "farmer.nav.dashboard", icon: "dashboard" },
+      { href: "/farmer/assistant", labelKey: "farmer.nav.assistant", icon: "assistant" },
       { href: "/farmer/farms", labelKey: "farmer.nav.farms", icon: "farms" },
       { href: "/farmer/animals", labelKey: "farmer.nav.animals", icon: "animals" },
     ],
@@ -51,6 +56,7 @@ export const farmerNavigation: readonly FarmerNavigationSection[] = [
     titleKey: "farmer.nav.activities",
     items: [
       { href: "/farmer/milk", labelKey: "farmer.nav.milk", icon: "milk" },
+      { href: "/farmer/milk-sales", labelKey: "farmer.nav.milkSales", icon: "milkSales" },
       { href: "/farmer/feed", labelKey: "farmer.nav.feed", icon: "feed" },
       { href: "/farmer/health", labelKey: "farmer.nav.health", icon: "health" },
       {
@@ -58,6 +64,8 @@ export const farmerNavigation: readonly FarmerNavigationSection[] = [
         labelKey: "farmer.nav.reproduction",
         icon: "reproduction",
       },
+      { href: "/farmer/appointments", labelKey: "farmer.nav.appointments", icon: "visits" },
+      { href: "/farmer/reports", labelKey: "farmer.nav.reports", icon: "reports" },
     ],
   },
   {
@@ -74,7 +82,10 @@ export const farmerNavigation: readonly FarmerNavigationSection[] = [
   },
   {
     titleKey: "farmer.nav.account",
-    items: [{ href: "/farmer/profile", labelKey: "farmer.nav.profile", icon: "profile" }],
+    items: [
+      { href: "/farmer/subscription", labelKey: "farmer.nav.subscription", icon: "subscription" },
+      { href: "/farmer/profile", labelKey: "farmer.nav.profile", icon: "profile" },
+    ],
   },
 ];
 
@@ -84,20 +95,26 @@ export const farmerBottomNavigation: readonly {
   labelKey: TranslationKey;
   icon: FarmerNavIcon;
 }[] = [
-  { href: "/farmer/farms", labelKey: "farmer.nav.farms", icon: "farms" },
-  { href: "/farmer/animals", labelKey: "farmer.nav.animals", icon: "animals" },
+  { href: "/farmer", labelKey: "farmer.nav.dashboard", icon: "dashboard" },
   { href: "/farmer/milk", labelKey: "farmer.nav.milk", icon: "milk" },
   { href: "/farmer/feed", labelKey: "farmer.nav.feed", icon: "feed" },
+  { href: "/farmer/animals", labelKey: "farmer.nav.animals", icon: "animals" },
 ];
 
 /** Destinations offered by the mobile "More" sheet, in display order. */
 export const farmerMoreNavigation: readonly FarmerNavigationItem[] = [
+  { href: "/farmer/milk-sales", labelKey: "farmer.nav.milkSales", icon: "milkSales" },
   { href: "/farmer/health", labelKey: "farmer.nav.health", icon: "health" },
+  { href: "/farmer/appointments", labelKey: "farmer.nav.appointments", icon: "visits" },
   {
     href: "/farmer/reproduction",
     labelKey: "farmer.nav.reproduction",
     icon: "reproduction",
   },
+  { href: "/farmer/farms", labelKey: "farmer.nav.farms", icon: "farms" },
+  { href: "/farmer/reports", labelKey: "farmer.nav.reports", icon: "reports" },
+  { href: "/farmer/assistant", labelKey: "farmer.nav.assistant", icon: "assistant" },
+  { href: "/farmer/subscription", labelKey: "farmer.nav.subscription", icon: "subscription" },
   { href: "/farmer/notifications", labelKey: "farmer.nav.notifications", icon: "notifications" },
   { href: "/farmer/support", labelKey: "farmer.nav.support", icon: "help" },
   { href: "/farmer/profile", labelKey: "farmer.nav.profile", icon: "profile" },

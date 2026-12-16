@@ -26,6 +26,7 @@ import {
   updateVaccinationAction,
 } from "@/features/admin/animals/actions";
 import type { AdminVaccinationSchedule } from "@/features/admin/animals/types";
+import type { AdminFeedProduct, AdminMeasurementUnit } from "@/features/admin/feed/types";
 import type { LivestockPickerOptions } from "@/features/admin/picker-data";
 import type { AdminActionResult, AdminListResult } from "@/features/admin/types";
 import type {
@@ -46,7 +47,7 @@ import {
   usePreferredFarmerFarm,
 } from "@/features/farmer/labels";
 import { useTranslation } from "@/hooks/use-translation";
-import { formatBusinessDate } from "@/lib/i18n/format";
+import { formatBusinessDate, formatNumber } from "@/lib/i18n/format";
 
 type HealthTab = "add-health" | "add-vaccine" | "history" | "vaccines";
 
@@ -83,6 +84,8 @@ export function FarmerHealthView({
   filters,
   query,
   initialTab,
+  supplementProducts,
+  measurementUnits,
 }: {
   pickerOptions: LivestockPickerOptions;
   schedules: AdminVaccinationSchedule[];
@@ -91,17 +94,19 @@ export function FarmerHealthView({
   filters: FarmerHealthFilters;
   query: Record<string, string>;
   initialTab: string;
+  supplementProducts: AdminFeedProduct[];
+  measurementUnits: AdminMeasurementUnit[];
 }) {
   const { t, locale } = useTranslation();
   const toast = useToast();
   const refreshView = useRefreshAfterSave();
 
   const resolvedTab: HealthTab =
-    initialTab === "add-health" || initialTab === "add"
+    initialTab === "add-health" || initialTab === "add" || initialTab === "add-supplement"
       ? "add-health"
       : initialTab === "add-vaccine"
         ? "add-vaccine"
-        : initialTab === "vaccines"
+        : initialTab === "vaccines" || initialTab === "vaccinations"
           ? "vaccines"
           : "history";
 
@@ -113,6 +118,35 @@ export function FarmerHealthView({
     (filters.farmCode || preferredFarm || pickerOptions.farms[0]?.farm_code || "");
   const setFormFarmCode = setManualFarmCode;
   const [formAnimalCode, setFormAnimalCode] = useState<string>(filters.animalCode);
+  const [recordKind, setRecordKind] = useState<"health" | "supplement">(
+    initialTab === "add-supplement" ? "supplement" : "health",
+  );
+  const [supplementProductId, setSupplementProductId] = useState<string>("");
+  const [supplementUnitId, setSupplementUnitId] = useState<string>(
+    measurementUnits[0] ? String(measurementUnits[0].id) : "",
+  );
+  const selectedAnimalSpecies = useMemo(() => {
+    if (!formAnimalCode) return null;
+    const matched = pickerOptions.animals.find((a) => a.animal_code === formAnimalCode);
+    return matched?.animal_type ? matched.animal_type.toLowerCase() : null;
+  }, [formAnimalCode, pickerOptions.animals]);
+  const filteredSupplementProducts = useMemo(() => {
+    if (!selectedAnimalSpecies) return supplementProducts;
+    return supplementProducts.filter((p) => {
+      if (!Array.isArray(p.applicable_species) || p.applicable_species.length === 0) {
+        return true;
+      }
+      const norm = p.applicable_species.map((s) => s.toLowerCase());
+      if (selectedAnimalSpecies === "cow" || selectedAnimalSpecies === "cattle") {
+        return norm.includes("cow") || norm.includes("cattle");
+      }
+      return norm.includes(selectedAnimalSpecies);
+    });
+  }, [supplementProducts, selectedAnimalSpecies]);
+  const selectedSupplement = useMemo(
+    () => supplementProducts.find((p) => String(p.id) === supplementProductId) ?? null,
+    [supplementProducts, supplementProductId],
+  );
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const [vaccineName, setVaccineName] = useState<string>("");
@@ -330,26 +364,46 @@ export function FarmerHealthView({
             </div>
           )}
 
+          <TabStrip
+            ariaLabel={locale === "ne" ? "अभिलेख प्रकार" : "Record type"}
+            className="mb-4"
+            items={
+              [
+                { id: "health", label: locale === "ne" ? "स्वास्थ्य अभिलेख" : "Health record" },
+                {
+                  id: "supplement",
+                  label: locale === "ne" ? "हाम्रा सप्लिमेन्ट (FEEDAX)" : "Our Supplements (FEEDAX)",
+                },
+              ] as const
+            }
+            value={recordKind}
+            onChange={setRecordKind}
+          />
+
           <form
             ref={healthFormRef}
             onSubmit={(event) => submitFarmerAction(event, healthAction)}
             className="space-y-4"
           >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label={t("farmer.panel.selectFarm")} htmlFor="fh-farm">
-                <Select
-                  id="fh-farm"
-                  value={formFarmCode}
-                  onChange={(e) => handleFarmChange(e.target.value)}
-                >
-                  <option value="">{t("farmer.panel.allFarms")}</option>
-                  {pickerOptions.farms.map((farm) => (
-                    <option key={farm.farm_code} value={farm.farm_code}>
-                      {farm.farm_name}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
+            <input type="hidden" name="record_kind" value={recordKind} />
+            {recordKind === "supplement" && <input type="hidden" name="health_category" value="other" />}
+            <div className={pickerOptions.farms.length > 1 ? "grid gap-4 sm:grid-cols-2" : ""}>
+              {pickerOptions.farms.length > 1 && (
+                <FormField label={t("farmer.panel.selectFarm")} htmlFor="fh-farm">
+                  <Select
+                    id="fh-farm"
+                    value={formFarmCode}
+                    onChange={(e) => handleFarmChange(e.target.value)}
+                  >
+                    <option value="">{t("farmer.panel.allFarms")}</option>
+                    {pickerOptions.farms.map((farm) => (
+                      <option key={farm.farm_code} value={farm.farm_code}>
+                        {farm.farm_name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              )}
 
               <FormField
                 label={t("farmer.panel.selectAnimal")}
@@ -384,54 +438,144 @@ export function FarmerHealthView({
                 />
               </FormField>
 
-              <FormField label={t("admin.columns.category")} htmlFor="fh-cat" required>
-                <Select id="fh-cat" name="health_category" defaultValue="checkup">
-                  {healthCategories.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {farmerEnumLabel(t, "healthCategory", cat)}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
+              {recordKind === "health" && (
+                <>
+                  <FormField label={t("admin.columns.category")} htmlFor="fh-cat" required>
+                    <Select id="fh-cat" name="health_category" defaultValue="checkup">
+                      {healthCategories.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {farmerEnumLabel(t, "healthCategory", cat)}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
 
-              <FormField label={t("admin.columns.status")} htmlFor="fh-status">
-                <Select
-                  id="fh-status"
-                  name="health_status"
-                  defaultValue="under_treatment"
-                >
-                  {healthStatuses.map((status) => (
-                    <option key={status} value={status}>
-                      {farmerEnumLabel(t, "healthStatus", status)}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
+                  <FormField label={t("admin.columns.status")} htmlFor="fh-status">
+                    <Select
+                      id="fh-status"
+                      name="health_status"
+                      defaultValue="under_treatment"
+                    >
+                      {healthStatuses.map((status) => (
+                        <option key={status} value={status}>
+                          {farmerEnumLabel(t, "healthStatus", status)}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+                </>
+              )}
             </div>
 
-            <FormField label={t("farmer.health.symptoms")} htmlFor="fh-symp">
-              <Input id="fh-symp" name="symptoms_observed" type="text" />
-            </FormField>
+            {recordKind === "supplement" && (
+              <div className="space-y-3 rounded-xl border border-line bg-[#fafcfb] p-3.5">
+                <p className="text-xs font-semibold text-muted">
+                  {locale === "ne"
+                    ? "FEEDAX पोषण सप्लिमेन्ट — यो पशु उपचार वा निदान होइन।"
+                    : "FEEDAX nutritional supplement — not a medical treatment or diagnosis."}
+                </p>
+                {filteredSupplementProducts.length === 0 ? (
+                  <Alert tone="info">
+                    {locale === "ne" ? "हाल सक्रिय FEEDAX सप्लिमेन्ट उपलब्ध छैन।" : "No active FEEDAX supplements available right now."}
+                  </Alert>
+                ) : (
+                  <FormField label={locale === "ne" ? "सप्लिमेन्ट छान्नुहोस्" : "Select supplement"} htmlFor="fh-supp" required>
+                    <Select
+                      id="fh-supp"
+                      name="feed_product_id"
+                      value={supplementProductId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setSupplementProductId(nextId);
+                        const matched = supplementProducts.find((p) => String(p.id) === nextId);
+                        if (matched?.standard_unit?.id) {
+                          setSupplementUnitId(String(matched.standard_unit.id));
+                        }
+                      }}
+                      required
+                    >
+                      <option value="">{locale === "ne" ? "छान्नुहोस्" : "Select"}</option>
+                      {filteredSupplementProducts.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {locale === "ne" && p.product_name_ne ? p.product_name_ne : p.product_name}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+                )}
+                {selectedSupplement && (selectedSupplement.image_path || selectedSupplement.approved_usage || selectedSupplement.packaging_info) && (
+                  <div className="flex items-start gap-3 rounded-lg border border-line bg-surface p-2.5 text-xs text-muted">
+                    {selectedSupplement.image_path && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={`/api/feed-products/${selectedSupplement.id}/image`}
+                        alt={selectedSupplement.product_name}
+                        className="size-12 shrink-0 rounded-lg border border-line object-cover"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="font-semibold text-ink">
+                        {locale === "ne" && selectedSupplement.product_name_ne ? selectedSupplement.product_name_ne : selectedSupplement.product_name}
+                      </p>
+                      {selectedSupplement.packaging_info && (
+                        <p>{locale === "ne" ? "प्याकेजिङ" : "Packaging"}: {selectedSupplement.packaging_info}</p>
+                      )}
+                      {selectedSupplement.approved_usage && (
+                        <p>{locale === "ne" ? "स्वीकृत प्रयोग" : "Approved usage"}: {selectedSupplement.approved_usage}</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField label={locale === "ne" ? "परिमाण" : "Quantity"} htmlFor="fh-supp-qty" required>
+                    <Input id="fh-supp-qty" name="quantity" type="number" inputMode="decimal" min="0.01" step="0.01" required />
+                  </FormField>
+                  <FormField label={locale === "ne" ? "इकाई" : "Unit"} htmlFor="fh-supp-unit" required>
+                    <Select
+                      id="fh-supp-unit"
+                      name="measurement_unit_id"
+                      required
+                      value={supplementUnitId}
+                      onChange={(e) => setSupplementUnitId(e.target.value)}
+                    >
+                      {measurementUnits.map((unit) => (
+                        <option key={unit.id} value={unit.id}>
+                          {locale === "ne" ? unit.unit_name_ne : unit.unit_name_en} ({unit.unit_symbol})
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+                </div>
+              </div>
+            )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label={t("farmer.health.treatment")} htmlFor="fh-treat">
-                <Input id="fh-treat" name="treatment" type="text" />
-              </FormField>
+            {recordKind === "health" && (
+              <>
+                <FormField label={t("farmer.health.symptoms")} htmlFor="fh-symp">
+                  <Input id="fh-symp" name="symptoms_observed" type="text" />
+                </FormField>
 
-              <FormField label={t("farmer.health.medicine")} htmlFor="fh-med">
-                <Input id="fh-med" name="medicine_name" type="text" />
-              </FormField>
-            </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField label={t("farmer.health.treatment")} htmlFor="fh-treat">
+                    <Input id="fh-treat" name="treatment" type="text" />
+                  </FormField>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label={t("farmer.health.vet")} htmlFor="fh-vet">
-                <Input id="fh-vet" name="veterinarian_name" type="text" />
-              </FormField>
+                  <FormField label={t("farmer.health.medicine")} htmlFor="fh-med">
+                    <Input id="fh-med" name="medicine_name" type="text" />
+                  </FormField>
+                </div>
 
-              <FormField label={t("farmer.panel.health.nextCheckup")} htmlFor="fh-next">
-                <Input id="fh-next" name="next_checkup_date" type="date" />
-              </FormField>
-            </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField label={t("farmer.health.vet")} htmlFor="fh-vet">
+                    <Input id="fh-vet" name="veterinarian_name" type="text" />
+                  </FormField>
+
+                  <FormField label={t("farmer.panel.health.nextCheckup")} htmlFor="fh-next">
+                    <Input id="fh-next" name="next_checkup_date" type="date" />
+                  </FormField>
+                </div>
+              </>
+            )}
 
             <FormField label={t("farmer.panel.notes")} htmlFor="fh-notes">
               <Textarea id="fh-notes" name="notes" rows={2} />
@@ -478,21 +622,23 @@ export function FarmerHealthView({
             onSubmit={(event) => submitFarmerAction(event, vaccineAction)}
             className="space-y-4"
           >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label={t("farmer.panel.selectFarm")} htmlFor="fv-farm">
-                <Select
-                  id="fv-farm"
-                  value={formFarmCode}
-                  onChange={(e) => handleFarmChange(e.target.value)}
-                >
-                  <option value="">{t("farmer.panel.allFarms")}</option>
-                  {pickerOptions.farms.map((farm) => (
-                    <option key={farm.farm_code} value={farm.farm_code}>
-                      {farm.farm_name}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
+            <div className={pickerOptions.farms.length > 1 ? "grid gap-4 sm:grid-cols-2" : ""}>
+              {pickerOptions.farms.length > 1 && (
+                <FormField label={t("farmer.panel.selectFarm")} htmlFor="fv-farm">
+                  <Select
+                    id="fv-farm"
+                    value={formFarmCode}
+                    onChange={(e) => handleFarmChange(e.target.value)}
+                  >
+                    <option value="">{t("farmer.panel.allFarms")}</option>
+                    {pickerOptions.farms.map((farm) => (
+                      <option key={farm.farm_code} value={farm.farm_code}>
+                        {farm.farm_name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              )}
 
               <FormField
                 label={t("farmer.panel.selectAnimal")}
@@ -704,16 +850,18 @@ export function FarmerHealthView({
               className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
             >
               <input type="hidden" name="tab" value="history" />
-              <FormField label={t("farmer.panel.selectFarm")} htmlFor="hh-farm">
-                <Select id="hh-farm" name="farm" defaultValue={filters.farmCode ?? ""}>
-                  <option value="">{t("farmer.panel.allFarms")}</option>
-                  {pickerOptions.farms.map((f) => (
-                    <option key={f.farm_code} value={f.farm_code}>
-                      {f.farm_name}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
+              {pickerOptions.farms.length > 1 && (
+                <FormField label={t("farmer.panel.selectFarm")} htmlFor="hh-farm">
+                  <Select id="hh-farm" name="farm" defaultValue={filters.farmCode ?? ""}>
+                    <option value="">{t("farmer.panel.allFarms")}</option>
+                    {pickerOptions.farms.map((f) => (
+                      <option key={f.farm_code} value={f.farm_code}>
+                        {f.farm_name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              )}
 
               <FormField label={t("farmer.panel.selectAnimal")} htmlFor="hh-animal">
                 <Select
@@ -785,7 +933,13 @@ export function FarmerHealthView({
                               ? formatBusinessDate(rec.record_date, locale)
                               : "—"}
                             {" · "}
-                            {farmerEnumLabel(t, "healthCategory", rec.health_category)}
+                            {rec.record_kind === "supplement"
+                              ? `${locale === "ne" ? "सप्लिमेन्ट" : "Supplement"}: ${rec.feed_product?.product_name ?? rec.medicine_name ?? ""}${
+                                  rec.quantity != null
+                                    ? ` (${formatNumber(rec.quantity, locale)} ${rec.measurement_unit?.unit_symbol ?? ""})`
+                                    : ""
+                                }`
+                              : farmerEnumLabel(t, "healthCategory", rec.health_category)}
                           </p>
                         </div>
                         {rec.health_status && (
@@ -895,8 +1049,18 @@ export function FarmerHealthView({
                             )}
                           </td>
                           <td className="px-4 py-3">
-                            {rec.diagnosis ||
-                              farmerEnumLabel(t, "healthCategory", rec.health_category)}
+                            {rec.record_kind === "supplement" ? (
+                              <span>
+                                <Badge tone="info">{locale === "ne" ? "सप्लिमेन्ट" : "Supplement"}</Badge>{" "}
+                                {rec.feed_product?.product_name ?? rec.medicine_name ?? "Supplement"}
+                                {rec.quantity != null
+                                  ? ` · ${formatNumber(rec.quantity, locale)} ${rec.measurement_unit?.unit_symbol ?? ""}`
+                                  : ""}
+                              </span>
+                            ) : (
+                              rec.diagnosis ||
+                              farmerEnumLabel(t, "healthCategory", rec.health_category)
+                            )}
                           </td>
                           <td className="px-4 py-3 text-muted">
                             {rec.record_date

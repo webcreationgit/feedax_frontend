@@ -1,12 +1,21 @@
 "use client";
 
-import { useRef, type KeyboardEvent } from "react";
+import Link from "next/link";
+import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
 import { cn } from "@/utils/cn";
 
 export interface TabItem<T extends string = string> {
   id: T;
   label: string;
+  icon?: ReactNode;
+}
+
+export interface TabLinkItem {
+  id: string;
+  label: string;
+  href: string;
+  icon?: ReactNode;
 }
 
 interface TabStripProps<T extends string> {
@@ -15,21 +24,22 @@ interface TabStripProps<T extends string> {
   onChange: (value: T) => void;
   /** Names the tab list for screen readers; tabs alone give no context. */
   ariaLabel: string;
+  /** Kept for backwards compatibility. All tabs use the same segmented style. */
   variant?: "pill" | "underline";
   className?: string;
 }
 
-const PILL_BASE = "shrink-0 rounded-xl border px-4 py-2.5 text-sm font-bold transition-colors";
-const PILL_ACTIVE = "border-transparent bg-brand-600 text-white shadow-xs";
-const PILL_IDLE = "border-line bg-surface text-muted hover:text-ink";
+export const TAB_BAR_CLASS =
+  "flex w-full overflow-x-auto rounded-control border border-brand-800 bg-surface";
 
-const UNDERLINE_BASE =
-  "whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors";
-const UNDERLINE_ACTIVE = "border-brand-600 font-semibold text-brand-700";
-const UNDERLINE_IDLE = "border-transparent text-muted hover:text-ink";
+export const TAB_ITEM_BASE_CLASS =
+  "inline-flex min-w-max flex-1 basis-0 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap border-r border-brand-800 px-4 py-2.5 text-center text-sm font-bold transition-colors last:border-r-0 focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-900 disabled:cursor-not-allowed disabled:opacity-50";
+
+export const TAB_ITEM_ACTIVE_CLASS = "bg-brand-800 text-white";
+export const TAB_ITEM_IDLE_CLASS = "bg-surface text-brand-800 hover:bg-brand-50";
 
 /**
- * One tab strip for the whole app.
+ * One segmented tab strip for the whole app (dark FEEDAX brand-800 theme).
  *
  * Uses the WAI-ARIA tabs pattern: a roving tabindex means Tab moves into the
  * list once and the arrow keys move between tabs, which is what keyboard and
@@ -40,11 +50,9 @@ export function TabStrip<T extends string>({
   value,
   onChange,
   ariaLabel,
-  variant = "pill",
   className,
 }: TabStripProps<T>) {
   const tabs = useRef<Array<HTMLButtonElement | null>>([]);
-  const isPill = variant === "pill";
 
   function selectAt(index: number) {
     const item = items[index];
@@ -84,10 +92,7 @@ export function TabStrip<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={cn(
-        isPill ? "flex gap-2 overflow-x-auto pb-1" : "flex overflow-x-auto border-b border-line",
-        className,
-      )}
+      className={cn(TAB_BAR_CLASS, className)}
     >
       {items.map((item, index) => {
         const active = item.id === value;
@@ -105,20 +110,55 @@ export function TabStrip<T extends string>({
             onClick={() => onChange(item.id)}
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={cn(
-              isPill ? PILL_BASE : UNDERLINE_BASE,
-              active
-                ? isPill
-                  ? PILL_ACTIVE
-                  : UNDERLINE_ACTIVE
-                : isPill
-                  ? PILL_IDLE
-                  : UNDERLINE_IDLE,
+              TAB_ITEM_BASE_CLASS,
+              active ? TAB_ITEM_ACTIVE_CLASS : TAB_ITEM_IDLE_CLASS,
             )}
           >
+            {item.icon}
             {item.label}
           </button>
         );
       })}
     </div>
+  );
+}
+
+/**
+ * URL-backed segmented tab strip sharing the exact same dark brand-800 theme
+ * for server-filtered pages (such as Verification Queue, Product Catalog, and
+ * Dashboard Period switchers).
+ */
+export function TabLinkStrip({
+  items,
+  activeId,
+  ariaLabel,
+  className,
+}: {
+  items: readonly TabLinkItem[];
+  activeId: string;
+  ariaLabel: string;
+  className?: string;
+}) {
+  return (
+    <nav aria-label={ariaLabel} className={cn(TAB_BAR_CLASS, className)}>
+      {items.map((item) => {
+        const active = item.id === activeId;
+
+        return (
+          <Link
+            key={item.id}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              TAB_ITEM_BASE_CLASS,
+              active ? TAB_ITEM_ACTIVE_CLASS : TAB_ITEM_IDLE_CLASS,
+            )}
+          >
+            {item.icon}
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

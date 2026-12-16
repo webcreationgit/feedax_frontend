@@ -18,6 +18,7 @@ import { PhotoUploadControl } from "@/components/common/photo-upload";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { TabStrip } from "@/components/ui/tabs";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { FormField } from "@/components/ui/form-field";
@@ -293,41 +294,30 @@ export function FarmerDetailsView({
         <Alert tone={feedback.ok ? "success" : "danger"}>{feedback.text}</Alert>
       )}
 
-      <div className="flex flex-wrap gap-2 border-b border-line pb-2">
-        {(
+      <TabStrip
+        ariaLabel={farmer.full_name}
+        items={
           [
-            ["overview", t("admin.farmer.tab.overview")],
-            ["farms", `${t("admin.nav.farms")} (${farms.length})`],
-            ["animals", `${t("admin.nav.animals")} (${animals.length})`],
-            [
-              "addresses",
-              `${t("admin.farmer.tab.addresses")} (${farmer.addresses.length})`,
-            ],
-            ["membership", t("admin.farmer.tab.membership")],
-            ["staff", `${t("admin.farmer.tab.staff")} (${assignments.length})`],
-            ["production", t("admin.farmer.tab.production")],
-            [
-              "changes",
-              `${t("admin.farmer.tab.changes")} (${changeRequests.filter((r) => r.status === "pending").length})`,
-            ],
-            ["activity", t("admin.farmer.tab.activity")],
+            { id: "overview", label: t("admin.farmer.tab.overview") },
+            { id: "farms", label: `${t("admin.nav.farms")} (${farms.length})` },
+            { id: "animals", label: `${t("admin.nav.animals")} (${animals.length})` },
+            {
+              id: "addresses",
+              label: `${t("admin.farmer.tab.addresses")} (${farmer.addresses.length})`,
+            },
+            { id: "membership", label: t("admin.farmer.tab.membership") },
+            { id: "staff", label: `${t("admin.farmer.tab.staff")} (${assignments.length})` },
+            { id: "production", label: t("admin.farmer.tab.production") },
+            {
+              id: "changes",
+              label: `${t("admin.farmer.tab.changes")} (${changeRequests.filter((r) => r.status === "pending").length})`,
+            },
+            { id: "activity", label: t("admin.farmer.tab.activity") },
           ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={cn(
-              "cursor-pointer rounded-control px-3 py-1.5 text-sm font-medium transition-colors",
-              tab === key
-                ? "bg-brand-50 text-brand-600"
-                : "text-muted hover:bg-canvas hover:text-ink",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+        }
+        value={tab}
+        onChange={setTab}
+      />
 
       {tab === "overview" && (
         <div className="grid gap-5 lg:grid-cols-3">

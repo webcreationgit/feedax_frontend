@@ -11,7 +11,7 @@ export function fieldStyles({
   className?: string;
 } = {}) {
   return cn(
-    "w-full rounded-control border bg-surface px-3 text-sm text-ink shadow-card transition-[border-color,box-shadow] placeholder:text-subtle focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-canvas disabled:text-subtle disabled:shadow-none",
+    "w-full rounded-control border bg-surface px-3 text-sm text-ink transition-[border-color,box-shadow] placeholder:text-subtle focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:bg-canvas disabled:text-subtle",
     invalid
       ? "border-danger-500 focus:border-danger-500 focus:ring-danger-500/20"
       : "border-line focus:border-brand-600 focus:ring-brand-600/20",
