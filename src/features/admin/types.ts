@@ -24,7 +24,8 @@ export interface AdminFarmerRow {
   full_name: string;
   mobile: string;
   has_photo?: boolean;
-  primary_user?: { id: number; name: string | null } | null;
+  primary_user?: { id: number; name: string | null; mobile_verified?: boolean } | null;
+  registration_source?: string | null;
   preferred_language?: string | null;
   farms_count?: number;
   membership_status: string | null;
@@ -88,6 +89,7 @@ export type AdminListResult<T> =
       total: number;
       page: number;
       lastPage: number;
+      unreadCount?: number;
     }
   | { status: "forbidden" }
   | { status: "unavailable" };

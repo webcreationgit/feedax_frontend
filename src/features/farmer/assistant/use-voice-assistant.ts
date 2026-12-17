@@ -1,6 +1,6 @@
 "use client";
 
-import { Conversation, type VoiceConversation } from "@elevenlabs/client";
+import type { VoiceConversation } from "@elevenlabs/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AssistantError, AssistantMessage } from "./types";
@@ -186,10 +186,18 @@ export function useVoiceAssistant() {
       return;
     }
 
+    if (!mountedRef.current) {
+      closeRecordedSession(session.session_reference ?? null);
+      return;
+    }
+
     setPersonalDataAllowed(session.personal_data_allowed);
     sessionRef.current = session.session_reference ?? null;
 
     try {
+      const { Conversation } = await import("@elevenlabs/client");
+      if (!mountedRef.current) return;
+
       const conversation = await Conversation.startSession({
         signedUrl: session.signed_url,
         connectionType: "websocket",
@@ -255,7 +263,7 @@ export function useVoiceAssistant() {
       setError(isMicrophoneError(caught) ? "microphone" : "connection");
       setStatus("idle");
     }
-  }, [appendMessage]);
+  }, [appendMessage, closeRecordedSession]);
 
   const toggleMute = useCallback(() => {
     const conversation = conversationRef.current;

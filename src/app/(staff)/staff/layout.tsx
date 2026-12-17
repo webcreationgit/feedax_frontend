@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { DashboardShell } from "@/components/layout/dashboard-shell";
+import { loadHeaderNotifications } from "@/features/admin/notifications";
 import { loadDisplaySettings } from "@/features/admin/settings/data";
 import { requireRole } from "@/lib/auth/session";
 
@@ -19,7 +20,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   ]);
 
   return (
-    <DashboardShell role="staff" user={user} displaySettings={displaySettings}>
+    <DashboardShell role="staff" user={user} displaySettings={displaySettings} headerNotifications={loadHeaderNotifications()}>
       {children}
     </DashboardShell>
   );

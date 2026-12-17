@@ -1,16 +1,22 @@
 "use client";
 
+import { lazy, Suspense } from "react";
+
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TabLinkStrip } from "@/components/ui/tabs";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatBusinessDate } from "@/lib/i18n/format";
 
 import { AdminDashboardAlerts } from "./admin-dashboard-alerts";
-import { AdminDashboardChartsSection } from "./admin-dashboard-charts";
 import { AdminDashboardSections } from "./admin-dashboard-sections";
 import { AdminDashboardStats } from "./admin-dashboard-stats";
 import type { AdminDashboardData } from "./types";
+
+const AdminDashboardChartsSection = lazy(async () => ({
+  default: (await import("./admin-dashboard-charts")).AdminDashboardChartsSection,
+}));
 
 function PeriodFilter({ days }: { days: number }) {
   const { t } = useTranslation();
@@ -74,7 +80,16 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
 
       {periodIsEmpty && <Alert tone="info">{t("dash.overview.empty")}</Alert>}
 
-      <AdminDashboardChartsSection charts={data.charts} />
+      {(data.charts.activity.length > 0 || data.charts.milk.length > 0) && (
+        <Suspense fallback={
+          <div aria-busy="true" className="grid gap-4 xl:grid-cols-2">
+            <Skeleton className="h-80 rounded-xl" />
+            <Skeleton className="h-80 rounded-xl" />
+          </div>
+        }>
+          <AdminDashboardChartsSection charts={data.charts} />
+        </Suspense>
+      )}
       <AdminDashboardSections data={data} />
       <AdminDashboardAlerts data={data} />
     </div>

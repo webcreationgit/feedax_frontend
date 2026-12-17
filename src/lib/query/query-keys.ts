@@ -12,6 +12,7 @@
 
 export interface NotificationListFilters {
   page: number;
+  unreadOnly?: boolean;
 }
 
 export interface SentNotificationFilters {

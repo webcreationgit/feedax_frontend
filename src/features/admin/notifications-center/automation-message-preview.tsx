@@ -93,8 +93,8 @@ export function renderPreviewText(
     );
 }
 
-// eslint-disable-next-line no-control-regex
-const GSM_BASIC_REGEX = /^[\x00-\x7F€£¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ^{}\\[~\]|]*$/;
+const GSM_BASIC = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
+const GSM_EXTENSION = "^{}\\[~]|€\f";
 
 export function estimateSmsMetrics(text: string): {
   length: number;
@@ -106,13 +106,18 @@ export function estimateSmsMetrics(text: string): {
   if (length === 0) {
     return { length: 0, encoding: "GSM-7", segments: 0 };
   }
-  const isGsm = GSM_BASIC_REGEX.test(clean);
-  if (isGsm) {
-    const segments = length <= 160 ? 1 : Math.ceil(length / 153);
-    return { length, encoding: "GSM-7", segments };
+  let septets = 0;
+  for (const character of clean) {
+    if (GSM_BASIC.includes(character)) {
+      septets += 1;
+    } else if (GSM_EXTENSION.includes(character)) {
+      septets += 2;
+    } else {
+      const segments = clean.length <= 70 ? 1 : Math.ceil(clean.length / 67);
+      return { length, encoding: "Unicode", segments };
+    }
   }
-  const segments = length <= 70 ? 1 : Math.ceil(length / 67);
-  return { length, encoding: "Unicode", segments };
+  return { length, encoding: "GSM-7", segments: septets <= 160 ? 1 : Math.ceil(septets / 153) };
 }
 
 function extractUsedPlaceholders(templates: AdminNotificationTemplates): string[] {
@@ -224,8 +229,8 @@ export function AutomationMessagePreview({
           </div>
           <p className="text-xs text-muted">
             {isNe
-              ? "यो पूर्वावलोकनले किसान वा प्रयोगकर्ताले प्राप्त गर्ने वास्तविक सन्देश देखाउँछ।"
-              : "Shows how recipients see this automated alert across In-App, Email, and SMS."}
+              ? "पूर्वावलोकनमा नमूना प्राप्तकर्ता र घटनाका विवरण प्रयोग गरिन्छ।"
+              : "Preview uses sample recipient and event details."}
           </p>
         </div>
 

@@ -14,9 +14,8 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
-  const [user, headerNotifications, displaySettings] = await Promise.all([
+  const [user, displaySettings] = await Promise.all([
     requireRole("admin", "/admin"),
-    loadHeaderNotifications(),
     loadDisplaySettings(),
   ]);
 
@@ -24,7 +23,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     <DashboardShell
       role="admin"
       user={user}
-      headerNotifications={headerNotifications}
+      headerNotifications={loadHeaderNotifications()}
       displaySettings={displaySettings}
     >
       {children}

@@ -10,6 +10,7 @@ export interface RegistrationStatus {
   farmer_code: string;
   full_name: string;
   status: "pending" | "active" | "suspended" | "inactive" | "closed";
+  manual_mobile_verification_pending?: boolean;
   submitted_at: string | null;
   reviewed_at: string | null;
   reason: string | null;

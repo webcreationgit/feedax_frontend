@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCheck, Eye } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -16,6 +17,7 @@ import { useToast } from "@/components/ui/toast";
 import { AdminFilterField, AdminFilters, AdminPager } from "@/features/admin/admin-ui";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatDateTime, formatNumber } from "@/lib/i18n/format";
+import { queryKeys } from "@/lib/query/query-keys";
 
 import {
   markAllNotificationsReadAction,
@@ -38,6 +40,7 @@ export function InAppLogsView({
   const isNe = locale === "ne";
   const toast = useToast();
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const [selected, setSelected] = useState<AdminSentNotification | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
@@ -51,6 +54,7 @@ export function InAppLogsView({
     setMarkingAll(false);
     if (res.success) {
       toast.success(res.message);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.admin.notificationsRoot });
       router.refresh();
     } else {
       toast.error(res.message);
@@ -61,7 +65,10 @@ export function InAppLogsView({
     const res = await markNotificationReadAction(id);
     if (res.success) {
       toast.success(res.message);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.admin.notificationsRoot });
       router.refresh();
+    } else {
+      toast.error(res.message);
     }
   }
 

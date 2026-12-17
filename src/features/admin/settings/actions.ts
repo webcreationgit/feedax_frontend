@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 
 import type { AdminActionResult } from "@/features/admin/types";
 import { callLaravel, LaravelError } from "@/lib/auth/backend";
@@ -142,6 +142,9 @@ export async function updateSystemSettingsAction(
     }
     if ("loyalty_enabled" in body || "recognition_enabled" in body || "reward_approval_required" in body) {
       revalidatePath("/admin/loyalty");
+    }
+    if ("farmer_require_mobile_verification" in body) {
+      updateTag("public-runtime-settings");
     }
 
     return {

@@ -32,22 +32,28 @@ function toListResult<T>(error: unknown): AdminListResult<T> {
   return { status: "unavailable" };
 }
 
-/** Admin notification inbox (received) with server-side pagination. */
+/** Personal inbox shared by the notification bell and inbox pages. */
 export function useNotificationsList(
   filters: NotificationListFilters,
+  initialData?: AdminListResult<AdminNotificationItem>,
 ): UseQueryResult<AdminListResult<AdminNotificationItem>> {
   return useQuery({
     queryKey: queryKeys.admin.notifications(filters),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       try {
         return await fetchBff<AdminListResult<AdminNotificationItem>>(
-          `/api/bff/admin/notifications?page=${filters.page}`,
+          `/api/bff/admin/notifications?page=${filters.page}${filters.unreadOnly ? "&unread=1" : ""}`,
+          signal,
         );
       } catch (error) {
         return toListResult<AdminNotificationItem>(error);
       }
     },
-    staleTime: QUERY_STALE_TIME_MS.interactive,
+    initialData,
+    staleTime: 5_000,
+    refetchInterval: (query) => query.state.data?.status === "forbidden" ? false : 5_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
     placeholderData: (previous) => previous,
   });
 }
@@ -149,7 +155,8 @@ export function useMarkNotificationRead(): UseMutationResult<
     onError: (_error, _id, context) => {
       if (context) rollbackInbox(queryClient, context.snapshot);
     },
-    onSettled: (result) => {
+    onSettled: (result, _error, _id, context) => {
+      if (result?.success === false && context) rollbackInbox(queryClient, context.snapshot);
       if (result?.success !== false) invalidateInbox(queryClient);
     },
   });
@@ -178,7 +185,8 @@ export function useMarkAllNotificationsRead(): UseMutationResult<
     onError: (_error, _variables, context) => {
       if (context) rollbackInbox(queryClient, context.snapshot);
     },
-    onSettled: (result) => {
+    onSettled: (result, _error, _variables, context) => {
+      if (result?.success === false && context) rollbackInbox(queryClient, context.snapshot);
       if (result?.success !== false) invalidateInbox(queryClient);
     },
   });

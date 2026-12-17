@@ -17,7 +17,7 @@ export async function loadPublicSettings(): Promise<PublicRuntimeSettings> {
 
   try {
     const response = await fetch(`${baseUrl}/public/settings`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 60, tags: ["public-runtime-settings"] },
       headers: { Accept: "application/json" },
     });
 

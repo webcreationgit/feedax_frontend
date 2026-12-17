@@ -77,9 +77,10 @@ export async function loadAdminList<T>(path: string): Promise<AdminListResult<T>
       total: meta?.total ?? data.length,
       page: meta?.current_page ?? 1,
       lastPage: meta?.last_page ?? 1,
+      ...(meta?.unread_count !== undefined ? { unreadCount: meta.unread_count } : {}),
     };
   } catch (error) {
-    if (error instanceof LaravelError && error.status === 403) {
+    if (error instanceof LaravelError && (error.status === 401 || error.status === 403)) {
       return { status: "forbidden" };
     }
 

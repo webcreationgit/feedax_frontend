@@ -227,6 +227,14 @@ export async function createFeedRecordAction(
   const feedsPerDayRaw = String(formData.get("feeds_per_day") ?? "").trim();
   const animalsCoveredRaw = String(formData.get("animals_covered") ?? "").trim();
   const endDateRaw = String(formData.get("end_date") ?? "").trim();
+  const productIds = formData.getAll("record_product_id");
+  const productQuantities = formData.getAll("record_product_quantity");
+  const productUnits = formData.getAll("record_product_unit_id");
+  const products = productIds.map((id, index) => ({
+    feed_product_id: Number(id),
+    quantity: Number(productQuantities[index]),
+    measurement_unit_id: Number(productUnits[index]),
+  }));
   const ingredientsRaw = String(formData.get("ingredients_list") ?? "").trim();
   const ingredients = ingredientsRaw
     ? ingredientsRaw
@@ -243,21 +251,21 @@ export async function createFeedRecordAction(
         ? String(formData.get("animal_code") ?? "").trim() || undefined
         : undefined,
     animal_group_id: scope === "group" && groupRaw ? Number(groupRaw) : undefined,
-    feed_source: String(formData.get("feed_source") ?? "").trim() || undefined,
-    feed_product_id: productRaw ? Number(productRaw) : undefined,
-    feed_name: !productRaw
-      ? String(formData.get("feed_name") ?? "").trim() || undefined
-      : undefined,
-    category_id: categoryRaw ? Number(categoryRaw) : undefined,
-    brand_id: brandRaw ? Number(brandRaw) : undefined,
-    quantity: Number(formData.get("quantity")),
-    measurement_unit_id: Number(formData.get("measurement_unit_id")),
+    ...(products.length ? { products } : {
+      feed_source: String(formData.get("feed_source") ?? "").trim() || undefined,
+      feed_product_id: productRaw ? Number(productRaw) : undefined,
+      feed_name: !productRaw ? String(formData.get("feed_name") ?? "").trim() || undefined : undefined,
+      category_id: categoryRaw ? Number(categoryRaw) : undefined,
+      brand_id: brandRaw ? Number(brandRaw) : undefined,
+      quantity: Number(formData.get("quantity")),
+      measurement_unit_id: Number(formData.get("measurement_unit_id")),
+      ingredients,
+    }),
     quantity_period: String(formData.get("quantity_period") ?? "per_day"),
     feeds_per_day: feedsPerDayRaw ? Number(feedsPerDayRaw) : undefined,
     animals_covered: animalsCoveredRaw ? Number(animalsCoveredRaw) : undefined,
     start_date: String(formData.get("start_date") ?? "").trim(),
     end_date: endDateRaw || undefined,
-    ingredients,
     change_reason: String(formData.get("change_reason") ?? "").trim() || undefined,
     notes: String(formData.get("notes") ?? "").trim() || undefined,
   };

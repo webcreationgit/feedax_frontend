@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { loadPublicSettings } from "@/features/admin/settings/data";
 import { safeNextPath } from "@/lib/auth/redirects";
 import { canAccessPath, getHomePath } from "@/lib/auth/roles";
 import { getSession } from "@/lib/auth/session";
@@ -27,10 +26,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
   const nextParam = Array.isArray(params.next) ? params.next[0] : params.next;
   const next = safeNextPath(nextParam);
-  const [session, publicSettings] = await Promise.all([
-    getSession(),
-    loadPublicSettings(),
-  ]);
+  const session = await getSession();
 
   if (session.status === "authenticated") {
     redirect(
@@ -46,11 +42,5 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   const expired = params.expired === "1" || session.status === "expired";
 
-  return (
-    <LoginForm
-      nextPath={next}
-      expired={expired}
-      otpEnabled={publicSettings.farmer_require_mobile_verification}
-    />
-  );
+  return <LoginForm nextPath={next} expired={expired} />;
 }

@@ -1,10 +1,16 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { Suspense } from "react";
+import { describe, expect, it, vi } from "vitest";
 
+import type { HeaderNotificationSummary } from "@/features/admin/notifications";
 import { LanguageContext } from "@/lib/i18n/context";
 import { en } from "@/lib/i18n/dictionaries/en";
 
-import { HeaderNotifications } from "./header-notifications";
+import { HeaderNotifications, StreamingHeaderNotifications } from "./header-notifications";
+
+vi.mock("@/features/admin/notifications-center/use-notifications-query", () => ({
+  useNotificationsList: () => ({ data: undefined }),
+}));
 
 const language = {
   locale: "en" as const,
@@ -13,6 +19,30 @@ const language = {
 };
 
 describe("HeaderNotifications", () => {
+  it("renders the rest of the page while notifications are loading", async () => {
+    const summary = Promise.withResolvers<HeaderNotificationSummary>();
+
+    await act(async () => {
+      render(
+        <LanguageContext.Provider value={language}>
+          <h1>Country settings</h1>
+          <Suspense fallback={<span>Loading notifications</span>}>
+            <StreamingHeaderNotifications summary={summary.promise} />
+          </Suspense>
+        </LanguageContext.Provider>,
+      );
+    });
+
+    expect(screen.getByRole("heading", { name: "Country settings" })).toBeVisible();
+    expect(screen.getByText("Loading notifications")).toBeVisible();
+
+    await act(async () => {
+      summary.resolve({ available: true, unread: 2, items: [] });
+    });
+    expect(await screen.findByRole("button", { name: "Notifications (2)" })).toBeVisible();
+    expect(screen.queryByText("Loading notifications")).toBeNull();
+  });
+
   it("previews real notifications without implying that a management page exists", () => {
     render(
       <LanguageContext.Provider value={language}>

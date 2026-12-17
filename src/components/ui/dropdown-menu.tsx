@@ -12,6 +12,7 @@ import {
 import { cn } from "@/utils/cn";
 
 export interface DropdownMenuItem {
+  id?: string | number;
   label: string;
   /** Optional second line, used by informational menus such as notifications. */
   description?: string;
@@ -165,7 +166,7 @@ export function DropdownMenu({
             if (entry.href && !entry.disabled) {
               return (
                 <Link
-                  key={`${entry.label}-${index}`}
+                  key={entry.id ?? `${entry.label}-${index}`}
                   href={entry.href}
                   role="menuitem"
                   tabIndex={-1}
@@ -187,7 +188,7 @@ export function DropdownMenu({
 
             return (
               <button
-                key={`${entry.label}-${index}`}
+                key={entry.id ?? `${entry.label}-${index}`}
                 type="button"
                 role="menuitem"
                 tabIndex={-1}

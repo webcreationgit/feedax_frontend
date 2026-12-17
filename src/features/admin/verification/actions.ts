@@ -16,6 +16,7 @@ export async function setFarmerVerificationAction(
   farmerCode: string,
   status: VerificationStatus,
   reason: string | null,
+  confirmMobileVerified = false,
 ): Promise<VerificationResult> {
   const token = await getSessionToken();
 
@@ -33,7 +34,11 @@ export async function setFarmerVerificationAction(
     await callLaravel(`/farmers/${encodeURIComponent(farmerCode)}/membership-status`, {
       method: "PATCH",
       token,
-      body: { status, ...(trimmed ? { reason: trimmed } : {}) },
+      body: {
+        status,
+        ...(trimmed ? { reason: trimmed } : {}),
+        ...(confirmMobileVerified ? { confirm_mobile_verified: true } : {}),
+      },
     });
 
     revalidatePath("/admin/farmer-verifications");
