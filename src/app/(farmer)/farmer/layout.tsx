@@ -17,14 +17,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function FarmerLayout({ children }: { children: ReactNode }) {
-  const [user, profile, headerNotifications, displaySettings] = await Promise.all([
-    requireRole("farmer", "/farmer"),
-    loadFarmerProfile(),
-    loadHeaderNotifications(),
-    loadDisplaySettings(),
-  ]);
-
+async function requireApprovedFarmer() {
+  const user = await requireRole("farmer", "/farmer");
   // A self-registered farmer is locked out of the panel until FEEDAX approves
   // the registration; the API rejects the same requests server-side.
   if (user.roles.length === 1 && user.roles[0] === "farmer") {
@@ -34,6 +28,16 @@ export default async function FarmerLayout({ children }: { children: ReactNode }
       redirect("/register/status");
     }
   }
+
+  return user;
+}
+
+export default async function FarmerLayout({ children }: { children: ReactNode }) {
+  const [user, profile, displaySettings] = await Promise.all([
+    requireApprovedFarmer(),
+    loadFarmerProfile(),
+    loadDisplaySettings(),
+  ]);
 
   const farmerPhotoSrc =
     profile?.has_photo && profile.farmer_code
@@ -46,7 +50,7 @@ export default async function FarmerLayout({ children }: { children: ReactNode }
       user={user}
       farmerCode={profile?.farmer_code}
       farmerPhotoSrc={farmerPhotoSrc}
-      headerNotifications={headerNotifications}
+      headerNotifications={loadHeaderNotifications()}
       displaySettings={displaySettings}
     >
       <PreferredLocaleSync preferredLanguage={user.preferredLanguage} />

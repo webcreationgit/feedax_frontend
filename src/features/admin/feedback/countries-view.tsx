@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
 
 import { CountryFlag } from "@/components/common/country-flag";
@@ -39,19 +38,18 @@ export function CountriesView({
   providers: string[];
 }) {
   const { locale } = useTranslation();
-  const router = useRouter();
   const isNe = locale === "ne";
   const [editing, setEditing] = useState<CountryRow | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
+  const [deactivating, startTransition] = useTransition();
+  const [deactivatingId, setDeactivatingId] = useState<number | null>(null);
   const [state, action, pending] = useActionState(async (prev: { success: boolean; message: string } | null, fd: FormData) => {
     const res = await saveCountryAction(prev, fd);
     if (res.success) {
       setMessage(res.message);
       setError(null);
       setEditing(null);
-      router.refresh();
     } else {
       setError(res.message);
     }
@@ -60,13 +58,17 @@ export function CountriesView({
 
   function deactivate(country: CountryRow) {
     if (!window.confirm(isNe ? `${country.name_en} निष्क्रिय गर्ने?` : `Deactivate ${country.name_en}?`)) return;
+    setError(null);
+    setMessage(null);
+    setDeactivatingId(country.id);
     startTransition(async () => {
-      const res = await deactivateCountryAction(country.id);
-      if (res.success) {
-        setMessage(res.message);
-        setError(null);
-        router.refresh();
-      } else setError(res.message);
+      try {
+        const res = await deactivateCountryAction(country.id);
+        if (res.success) setMessage(res.message);
+        else setError(res.message);
+      } catch {
+        setError(isNe ? "देशको स्थिति पुष्टि गर्न सकिएन। पुनः प्रयास गर्नुअघि पृष्ठ रिफ्रेस गर्नुहोस्।" : "Could not confirm the country status. Refresh the page before trying again.");
+      }
     });
   }
 
@@ -135,7 +137,7 @@ export function CountriesView({
             </Select>
           </FormField>
           <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
-            <Button type="submit" loading={pending}>{isNe ? "सुरक्षित गर्नुहोस्" : "Save country"}</Button>
+            <Button type="submit" loading={pending} disabled={deactivating}>{isNe ? "सुरक्षित गर्नुहोस्" : "Save country"}</Button>
             {editing && (
               <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
                 {isNe ? "रद्द" : "Cancel"}
@@ -180,7 +182,7 @@ export function CountriesView({
                         {isNe ? "सम्पादन" : "Edit"}
                       </Button>
                       {country.is_active && !country.is_default && (
-                        <Button type="button" size="sm" variant="ghost" onClick={() => deactivate(country)}>
+                        <Button type="button" size="sm" variant="ghost" disabled={pending || deactivating} loading={deactivating && deactivatingId === country.id} onClick={() => deactivate(country)}>
                           {isNe ? "निष्क्रिय" : "Deactivate"}
                         </Button>
                       )}

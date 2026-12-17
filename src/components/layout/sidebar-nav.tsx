@@ -69,9 +69,13 @@ function SidebarGroup({
   open,
   onToggle,
 }: SidebarGroupProps) {
-  const isSectionActive = (item.children ?? []).some(
-    (child) => child.href && isActiveRoute(pathname, child.href),
-  );
+  const children = item.children ?? [];
+  const activeHref = children.reduce<string | undefined>((best, child) => {
+    const href = child.href;
+    return href && href.length > (best?.length ?? 0) && isActiveRoute(pathname, href)
+      ? href
+      : best;
+  }, undefined);
 
   return (
     <li>
@@ -88,7 +92,7 @@ function SidebarGroup({
             itemBaseStyles,
             "w-full justify-between",
             collapsed && "justify-center px-2",
-            open || isSectionActive
+            open || activeHref
               ? "text-ink font-medium"
               : "text-ink hover:bg-canvas hover:text-ink",
           )}
@@ -110,14 +114,8 @@ function SidebarGroup({
 
       {open && !collapsed && (
         <ul className="space-y-0.5">
-          {(item.children ?? []).map((child) => {
-            const matches = (item.children ?? []).filter(
-              (sibling) => sibling.href && isActiveRoute(pathname, sibling.href),
-            );
-            const bestHref = matches.sort(
-              (a, b) => (b.href?.length ?? 0) - (a.href?.length ?? 0),
-            )[0]?.href;
-            const active = Boolean(child.href && child.href === bestHref);
+          {children.map((child) => {
+            const active = Boolean(child.href && child.href === activeHref);
 
             return (
               <li key={child.label}>

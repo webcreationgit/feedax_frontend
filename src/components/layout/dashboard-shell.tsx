@@ -36,12 +36,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 
 import { LanguageSwitcher } from "@/components/common/language-switcher";
 import { AppHeader } from "@/components/layout/app-header";
 import { FarmerBottomNav } from "@/components/layout/farmer-bottom-nav";
-import { HeaderNotifications } from "@/components/layout/header-notifications";
+import { StreamingHeaderNotifications } from "@/components/layout/header-notifications";
 import { ProfileMenu } from "@/components/layout/profile-menu";
 import { Sidebar } from "@/components/layout/sidebar";
 import type { SidebarNavItem, SidebarNavSection } from "@/components/layout/sidebar-nav";
@@ -128,7 +128,7 @@ interface DashboardShellProps {
   /** Photo URL for the farmer identity card; initials are shown without one. */
   farmerPhotoSrc?: string | null;
   /** Personal header notifications loaded server-side for the admin shell. */
-  headerNotifications?: HeaderNotificationSummary;
+  headerNotifications?: Promise<HeaderNotificationSummary>;
   /** Platform display/branding/maintenance settings loaded server-side. */
   displaySettings?: DisplayRuntimeSettings | null;
 }
@@ -277,6 +277,12 @@ export function DashboardShell({
     </div>
   );
 
+  const notificationPlaceholder = (
+    <IconButton label={t("header.notifications")} disabled>
+      <Bell aria-hidden="true" />
+    </IconButton>
+  );
+
   const headerActions = (
     <>
       {isAdmin && !user.twoFactorEnabled && (
@@ -301,12 +307,10 @@ export function DashboardShell({
       )}
       <LanguageSwitcher />
       {headerNotifications ? (
-        <HeaderNotifications summary={headerNotifications} />
-      ) : (
-        <IconButton label={t("header.notifications")} disabled>
-          <Bell aria-hidden="true" />
-        </IconButton>
-      )}
+        <Suspense fallback={notificationPlaceholder}>
+          <StreamingHeaderNotifications summary={headerNotifications} />
+        </Suspense>
+      ) : notificationPlaceholder}
       {isAdmin || isFarmer ? (
         <ProfileMenu
           name={user.name}

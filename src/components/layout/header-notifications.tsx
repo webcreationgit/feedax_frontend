@@ -1,6 +1,7 @@
 "use client";
 
 import { Bell } from "lucide-react";
+import { use } from "react";
 
 import { DropdownMenu, type DropdownMenuEntry } from "@/components/ui/dropdown-menu";
 import type { HeaderNotificationSummary } from "@/features/admin/notifications";
@@ -9,6 +10,14 @@ import { formatDateTime, formatNumber } from "@/lib/i18n/format";
 
 interface HeaderNotificationsProps {
   summary: HeaderNotificationSummary;
+}
+
+export function StreamingHeaderNotifications({
+  summary,
+}: {
+  summary: Promise<HeaderNotificationSummary>;
+}) {
+  return <HeaderNotifications summary={use(summary)} />;
 }
 
 /** Read-only notification preview. Full notification management is a later module. */
