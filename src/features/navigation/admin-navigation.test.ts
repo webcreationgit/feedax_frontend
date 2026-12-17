@@ -28,18 +28,19 @@ describe("admin navigation", () => {
       "/admin/feed/catalog",
       "/admin/milk",
       "/admin/milk-sales",
-      "/admin/subscriptions",
       "/admin/visits",
       "/admin/followups",
-      "/admin/loyalty",
       "/admin/support",
-      "/admin/notifications",
-      "/admin/settings/sms",
-      "/admin/sms-reports",
+      "/admin/subscriptions/plans",
+      "/admin/subscriptions/farmers",
+      "/admin/subscriptions/payments",
+      "/admin/notifications/broadcast",
+      "/admin/notifications/sms-logs",
+      "/admin/notifications/in-app-logs",
+      "/admin/notifications/email-logs",
       "/admin/reports",
       "/admin/analytics",
       "/admin/data-quality",
-      "/admin/pdf-reports",
       "/admin/ai",
       "/admin/ai/conversations",
       "/admin/ai/knowledge",
@@ -51,13 +52,39 @@ describe("admin navigation", () => {
       "/admin/roles",
       "/admin/privacy",
       "/admin/activity-log",
+      "/admin/website",
+      "/admin/website/cards",
       "/admin/settings",
+      "/admin/settings/notifications",
+      "/admin/settings/payments",
       "/admin/settings/countries",
       "/admin/settings/shed-environments",
     ]);
     expect(implementedHrefs).not.toContain("/dashboard");
     expect(implementedHrefs).not.toContain("/admin/permissions");
     expect(implementedHrefs).not.toContain("/admin/access-control");
+    expect(implementedHrefs).not.toContain("/admin/settings/sms");
+    expect(implementedHrefs).not.toContain("/admin/sms-reports");
+    expect(implementedHrefs).not.toContain("/admin/loyalty");
+  });
+
+  it("keeps the Notifications group to the exact four required items", () => {
+    const notificationsGroup = adminNavigation.find(
+      (section) => section.titleKey === "admin.nav.notificationsGroup",
+    );
+    expect(notificationsGroup?.items.map((item) => item.href)).toEqual([
+      "/admin/notifications/broadcast",
+      "/admin/notifications/sms-logs",
+      "/admin/notifications/in-app-logs",
+      "/admin/notifications/email-logs",
+    ]);
+
+    const settingsGroup = adminNavigation.find(
+      (section) => section.titleKey === "admin.nav.settingsGroup",
+    );
+    expect(settingsGroup?.items.map((item) => item.href)).toContain(
+      "/admin/settings/notifications",
+    );
   });
 
   it("ensures every active destination has an href", () => {
@@ -85,7 +112,7 @@ describe("admin navigation", () => {
       "/admin",
       "/admin/farmers",
       "/admin/farms",
-      "/admin/notifications",
+      "/admin/notifications/in-app-logs",
       "/admin/data-quality",
     ]);
     expect(hrefs).not.toContain("/admin/users");

@@ -12,6 +12,7 @@ export const PERMISSION_MODULES = [
   "Reports & Analytics",
   "Governance & Privacy",
   "Loyalty & Support",
+  "Website",
 ] as const;
 
 export const SYSTEM_PERMISSIONS: SystemPermission[] = [
@@ -20,6 +21,10 @@ export const SYSTEM_PERMISSIONS: SystemPermission[] = [
   { name: "user.manage", module: "Users & Security", description: "Create and update users and roles", guard: "web" },
   { name: "role.manage", module: "Users & Security", description: "Full role and permission administration", guard: "web" },
   { name: "audit.view", module: "Users & Security", description: "View security audit and activity logs", guard: "web" },
+
+  // Website
+  { name: "website.view", module: "Website", description: "View public website content settings", guard: "web" },
+  { name: "website.manage", module: "Website", description: "Edit website home sections, cards and images", guard: "web" },
 
   // Farmers
   { name: "farmer.view", module: "Farmers", description: "View farmer profiles and contact details", guard: "web" },
@@ -116,6 +121,7 @@ export const CANONICAL_ROLES: SystemRole[] = [
     isSystem: true,
     permissions: [
       "user.view", "user.manage", "audit.view",
+      "website.view", "website.manage",
       "farmer.view", "farmer.create", "farmer.update", "farmer.verify",
       "farm.view", "farm.create", "farm.update",
       "animal.view", "animal.create", "animal.update", "animal.transfer",

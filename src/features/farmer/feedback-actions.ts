@@ -138,6 +138,7 @@ export interface PaymentInitiationResult extends AdminActionResult {
 
 export async function initiateSubscriptionAction(
   planId: number,
+  method: "cash" | "dynamix_qr",
 ): Promise<PaymentInitiationResult> {
   const token = await getSessionToken();
   if (!token) return { success: false, message: "Authentication required." };
@@ -155,7 +156,7 @@ export async function initiateSubscriptionAction(
     }>("/subscriptions/payments/initiate", {
       method: "POST",
       token,
-      body: { plan_id: planId },
+      body: { plan_id: planId, method },
     });
     revalidatePath("/farmer/subscription");
     return { success: true, message: message || "Payment initiated.", payment: data };

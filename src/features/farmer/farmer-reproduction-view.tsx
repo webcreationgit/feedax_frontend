@@ -1,6 +1,6 @@
 "use client";
 
-import { Baby, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Baby, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useMemo, useRef, useState, useTransition } from "react";
 
@@ -13,7 +13,6 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
-import { TabStrip } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { AdminPager } from "@/features/admin/admin-ui";
@@ -203,38 +202,46 @@ export function FarmerReproductionView({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t("farmer.reproduction.title")}
+        title={
+          tab === "add"
+            ? t("farmer.panel.addReproduction")
+            : tab === "calving"
+              ? t("farmer.panel.recordCalving")
+              : t("farmer.reproduction.title")
+        }
         description={t("farmer.reproduction.description")}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={() => setTab("add")}>
-              <Plus className="size-4" aria-hidden="true" />
-              {t("farmer.panel.addReproduction")}
+          tab !== "history" ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setTab("history")}
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              {t("common.back")}
             </Button>
-            <Button type="button" variant="secondary" onClick={() => setTab("calving")}>
-              <Baby className="size-4" aria-hidden="true" />
-              {t("farmer.panel.recordCalving")}
-            </Button>
-          </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" onClick={() => setTab("add")}>
+                <Plus className="size-4" aria-hidden="true" />
+                {t("farmer.panel.addReproduction")}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setTab("calving")}
+              >
+                <Baby className="size-4" aria-hidden="true" />
+                {t("farmer.panel.recordCalving")}
+              </Button>
+            </div>
+          )
         }
       />
 
-      <TabStrip
-        ariaLabel={t("farmer.reproduction.title")}
-        items={
-          [
-            { id: "history", label: t("farmer.panel.history") },
-            { id: "add", label: t("farmer.panel.addReproduction") },
-            { id: "calving", label: t("farmer.panel.recordCalving") },
-          ] as const
-        }
-        value={tab}
-        onChange={setTab}
-      />
-
-      {/* TAB 2: ADD REPRODUCTION EVENT */}
+      {/* ADD REPRODUCTION EVENT STANDALONE VIEW */}
       {tab === "add" && (
-        <Card className="mx-auto max-w-2xl">
+        <Card className="w-full">
           <div className="mb-5">
             <h2 className="text-lg font-bold text-ink">
               {t("farmer.panel.addReproduction")}
@@ -393,9 +400,9 @@ export function FarmerReproductionView({
         </Card>
       )}
 
-      {/* TAB 3: RECORD CALVING */}
+      {/* RECORD CALVING STANDALONE VIEW */}
       {tab === "calving" && (
-        <Card className="mx-auto max-w-2xl">
+        <Card className="w-full">
           <div className="mb-5">
             <h2 className="text-lg font-bold text-ink">
               {t("farmer.panel.recordCalving")}

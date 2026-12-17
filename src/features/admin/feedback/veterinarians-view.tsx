@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +24,12 @@ export interface VeterinarianRow {
   specialization: string | null;
   license_number: string | null;
   country_id: number | null;
+  province_id?: number | null;
+  district_id?: number | null;
+  municipality_id?: number | null;
+  province?: { id: number; name_en: string; name_ne: string | null } | null;
+  district?: { id: number; name_en: string; name_ne: string | null } | null;
+  municipality?: { id: number; name_en: string; name_ne: string | null } | null;
   available_days: number[] | null;
   available_from: string | null;
   available_to: string | null;
@@ -46,6 +52,50 @@ export function VeterinariansView({
   const [editing, setEditing] = useState<VeterinarianRow | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+  type RegionOpt = { id: number; name_en: string; name_ne?: string | null };
+  const [provinceId, setProvinceId] = useState("");
+  const [districtId, setDistrictId] = useState("");
+  const [municipalityId, setMunicipalityId] = useState("");
+  const [provinces, setProvinces] = useState<RegionOpt[]>([]);
+  const [districts, setDistricts] = useState<RegionOpt[]>([]);
+  const [municipalities, setMunicipalities] = useState<RegionOpt[]>([]);
+
+  useEffect(() => {
+    fetch("/api/public/regions?level=province")
+      .then((r) => (r.ok ? r.json() : { regions: [] }))
+      .then((j) => setProvinces(Array.isArray(j.regions) ? j.regions : []))
+      .catch(() => setProvinces([]));
+  }, []);
+
+  useEffect(() => {
+    if (!provinceId) {
+      setDistricts([]);
+      return;
+    }
+    fetch(`/api/public/regions?parent_id=${encodeURIComponent(provinceId)}`)
+      .then((r) => (r.ok ? r.json() : { regions: [] }))
+      .then((j) => setDistricts(Array.isArray(j.regions) ? j.regions : []))
+      .catch(() => setDistricts([]));
+  }, [provinceId]);
+
+  useEffect(() => {
+    if (!districtId) {
+      setMunicipalities([]);
+      return;
+    }
+    fetch(`/api/public/regions?parent_id=${encodeURIComponent(districtId)}`)
+      .then((r) => (r.ok ? r.json() : { regions: [] }))
+      .then((j) => setMunicipalities(Array.isArray(j.regions) ? j.regions : []))
+      .catch(() => setMunicipalities([]));
+  }, [districtId]);
+
+  function startEdit(vet: VeterinarianRow | null) {
+    setEditing(vet);
+    setProvinceId(vet?.province_id ? String(vet.province_id) : "");
+    setDistrictId(vet?.district_id ? String(vet.district_id) : "");
+    setMunicipalityId(vet?.municipality_id ? String(vet.municipality_id) : "");
+  }
   const [state, action, pending] = useActionState(async (prev: { success: boolean; message: string } | null, fd: FormData) => {
     const res = await saveVeterinarianAction(prev, fd);
     if (res.success) {
@@ -99,6 +149,60 @@ export function VeterinariansView({
               {countries.map((c) => <option key={c.id} value={c.id}>{c.name_en} ({c.code})</option>)}
             </Select>
           </FormField>
+          <FormField label={isNe ? "प्रदेश" : "Province"} htmlFor="v-province">
+            <Select
+              id="v-province"
+              name="province_id"
+              value={provinceId}
+              onChange={(e) => {
+                setProvinceId(e.target.value);
+                setDistrictId("");
+                setMunicipalityId("");
+              }}
+            >
+              <option value="">{isNe ? "छान्नुहोस्" : "Select province"}</option>
+              {provinces.map((p) => (
+                <option key={p.id} value={String(p.id)}>
+                  {isNe && p.name_ne ? p.name_ne : p.name_en}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField label={isNe ? "जिल्ला" : "District"} htmlFor="v-district">
+            <Select
+              id="v-district"
+              name="district_id"
+              value={districtId}
+              disabled={!provinceId}
+              onChange={(e) => {
+                setDistrictId(e.target.value);
+                setMunicipalityId("");
+              }}
+            >
+              <option value="">{isNe ? "छान्नुहोस्" : "Select district"}</option>
+              {districts.map((d) => (
+                <option key={d.id} value={String(d.id)}>
+                  {isNe && d.name_ne ? d.name_ne : d.name_en}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField label={isNe ? "नगरपालिका / गाउँपालिका" : "Municipality"} htmlFor="v-municipality">
+            <Select
+              id="v-municipality"
+              name="municipality_id"
+              value={municipalityId}
+              disabled={!districtId}
+              onChange={(e) => setMunicipalityId(e.target.value)}
+            >
+              <option value="">{isNe ? "छान्नुहोस्" : "Select municipality"}</option>
+              {municipalities.map((m) => (
+                <option key={m.id} value={String(m.id)}>
+                  {isNe && m.name_ne ? m.name_ne : m.name_en}
+                </option>
+              ))}
+            </Select>
+          </FormField>
           <FormField label={isNe ? "उपलब्ध समय देखि" : "Available from"} htmlFor="v-from">
             <Input id="v-from" name="available_from" type="time" defaultValue={editing?.available_from ?? "09:00"} />
           </FormField>
@@ -133,7 +237,7 @@ export function VeterinariansView({
           </FormField>
           <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
             <Button type="submit" loading={pending}>{isNe ? "सुरक्षित" : "Save veterinarian"}</Button>
-            {editing && <Button type="button" variant="secondary" onClick={() => setEditing(null)}>{isNe ? "रद्द" : "Cancel"}</Button>}
+            {editing && <Button type="button" variant="secondary" onClick={() => startEdit(null)}>{isNe ? "रद्द" : "Cancel"}</Button>}
           </div>
         </form>
       </Card>
@@ -145,6 +249,7 @@ export function VeterinariansView({
               <tr className="border-b border-line bg-canvas text-left text-xs uppercase text-muted">
                 <th className="px-3 py-2">{isNe ? "नाम" : "Name"}</th>
                 <th className="px-3 py-2">{isNe ? "सम्पर्क" : "Contact"}</th>
+                <th className="px-3 py-2">{isNe ? "स्थान" : "Location"}</th>
                 <th className="px-3 py-2">{isNe ? "योग्यता / इजाजत" : "Qualification / license"}</th>
                 <th className="px-3 py-2">{isNe ? "उपलब्धता" : "Availability"}</th>
                 <th className="px-3 py-2">{isNe ? "स्थिति" : "Status"}</th>
@@ -159,6 +264,12 @@ export function VeterinariansView({
                     <p className="text-xs text-muted">{vet.specialization ?? "—"}</p>
                   </td>
                   <td className="px-3 py-2 text-xs">{vet.mobile}<br />{vet.email ?? ""}</td>
+                  <td className="px-3 py-2 text-xs">
+                    {[vet.municipality, vet.district, vet.province]
+                      .filter(Boolean)
+                      .map((r) => (isNe && r?.name_ne ? r.name_ne : r?.name_en))
+                      .join(", ") || "—"}
+                  </td>
                   <td className="px-3 py-2 text-xs">{vet.qualification ?? "—"}<br />{vet.license_number ?? "—"}</td>
                   <td className="px-3 py-2 text-xs">
                     {(vet.available_days ?? []).map((d) => dayLabels[d]).join(", ") || "—"}
@@ -166,7 +277,7 @@ export function VeterinariansView({
                   </td>
                   <td className="px-3 py-2"><Badge tone={vet.is_active ? "success" : "neutral"}>{vet.is_active ? "active" : "inactive"}</Badge></td>
                   <td className="px-3 py-2 text-right">
-                    <Button type="button" size="sm" variant="secondary" onClick={() => setEditing(vet)}>{isNe ? "सम्पादन" : "Edit"}</Button>
+                    <Button type="button" size="sm" variant="secondary" onClick={() => startEdit(vet)}>{isNe ? "सम्पादन" : "Edit"}</Button>
                   </td>
                 </tr>
               ))}

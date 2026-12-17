@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { loadVaccinationSchedules } from "@/features/admin/animals/data";
-import { loadFeedProducts, loadMeasurementUnits } from "@/features/admin/feed/data";
 import {
   compactQuery,
   readEnumParam,
@@ -42,28 +41,42 @@ export default async function FarmerHealthPage({
   await requireRole("farmer", "/farmer/health");
 
   const params = await searchParams;
+  const rawTab = readParam(params.tab);
+  const farmParam = readParam(params.farm, 30);
+  const animalParam =
+    readParam(params.animal, 30) || readParam(params.animal_code, 30);
+
+  if (
+    rawTab === "add-health" ||
+    rawTab === "add" ||
+    rawTab === "add-supplement" ||
+    rawTab === "add-vaccine"
+  ) {
+    const createParams = new URLSearchParams();
+    if (rawTab === "add-vaccine") createParams.set("type", "vaccination");
+    else if (rawTab === "add-supplement") createParams.set("type", "supplement");
+    if (farmParam) createParams.set("farm", farmParam);
+    if (animalParam) createParams.set("animal", animalParam);
+    const qs = createParams.toString();
+    redirect(qs ? `/farmer/health/create?${qs}` : "/farmer/health/create");
+  }
+
   const filters: FarmerHealthFilters = {
-    farmCode: readParam(params.farm, 30),
-    animalCode: readParam(params.animal, 30) || readParam(params.animal_code, 30),
+    farmCode: farmParam,
+    animalCode: animalParam,
     category: readEnumParam(params.health_category, healthCategories),
     page: readPage(params.page),
   };
 
-  const [pickerOptions, schedules, result, vaccinationsResult, productsRes, units] = await Promise.all([
+  const [pickerOptions, result, vaccinationsResult] = await Promise.all([
     loadLivestockPickerOptions(),
-    loadVaccinationSchedules(),
     loadFarmerHealth(filters),
     loadVaccinationOverview({
       farmCode: filters.farmCode,
       animalCode: filters.animalCode,
       page: filters.page,
     }),
-    loadFeedProducts({ q: "", page: 1 }),
-    loadMeasurementUnits(),
   ]);
-  const supplementProducts = (productsRes.status === "ok" ? productsRes.rows : []).filter(
-    (product) => product.is_feedax_product && product.is_active !== false && product.category?.kind === "supplement",
-  );
 
   const query = compactQuery({
     farm: filters.farmCode,
@@ -74,14 +87,11 @@ export default async function FarmerHealthPage({
   return (
     <FarmerHealthView
       pickerOptions={pickerOptions}
-      schedules={schedules}
       result={result}
       vaccinationsResult={vaccinationsResult}
       filters={filters}
       query={query}
-      initialTab={readParam(params.tab)}
-      supplementProducts={supplementProducts}
-      measurementUnits={units}
+      initialTab={rawTab}
     />
   );
 }

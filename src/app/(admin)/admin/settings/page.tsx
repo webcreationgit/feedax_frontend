@@ -38,6 +38,9 @@ export default async function AdminSettingsPage({
   }
 
   const initialTab = readParam(params.tab);
+  if (initialTab === "notifications_integrations") {
+    redirect("/admin/settings/notifications");
+  }
 
   return (
     <SystemSettingsView

@@ -181,40 +181,26 @@ export function DashboardShell({
                 }));
               }
 
-              const settingsItem =
-                section.titleKey === "admin.nav.administration"
-                  ? section.items.find((i) => i.icon === "settings")
-                  : undefined;
-              const groupItems = settingsItem
-                ? section.items.filter((i) => i.icon !== "settings")
-                : section.items;
+              const groupIcon =
+                section.titleKey === "admin.nav.settingsGroup"
+                  ? adminNavIcons.settings
+                  : section.titleKey === "admin.nav.notificationsGroup"
+                    ? adminNavIcons.notifications
+                    : adminNavIcons[section.items[0].icon];
 
-              const result: SidebarNavItem[] = [];
-              if (groupItems.length > 0) {
-                result.push({
+              return [
+                {
                   label: t(section.titleKey),
-                  icon: adminNavIcons[groupItems[0].icon],
-                  children: groupItems.map((item) => ({
+                  icon: groupIcon,
+                  children: section.items.map((item) => ({
                     href: item.href,
                     label: t(item.labelKey),
                     description: item.description,
                     icon: adminNavIcons[item.icon],
                     badge: item.planned ? t("admin.nav.soon") : undefined,
                   })),
-                });
-              }
-
-              if (settingsItem) {
-                result.push({
-                  href: settingsItem.href,
-                  label: t(settingsItem.labelKey),
-                  description: settingsItem.description,
-                  icon: adminNavIcons[settingsItem.icon],
-                  badge: settingsItem.planned ? t("admin.nav.soon") : undefined,
-                });
-              }
-
-              return result;
+                },
+              ];
             }),
           },
         ]

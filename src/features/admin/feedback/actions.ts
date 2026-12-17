@@ -244,10 +244,10 @@ export async function saveSubscriptionPlanAction(
     description_ne: optionalText(formData, "description_ne") ?? null,
     promotional_description_en: optionalText(formData, "promotional_description_en") ?? null,
     promotional_description_ne: optionalText(formData, "promotional_description_ne") ?? null,
-    price: numberOrUndefined(formData, "price") ?? 0,
-    currency: text(formData, "currency") || "NPR",
-    country_codes: formData.getAll("country_codes").map((value) => String(value)).filter(Boolean),
-    duration_days: numberOrUndefined(formData, "duration_days") ?? 365,
+    country_prices: Object.fromEntries(Array.from(formData.entries())
+      .filter(([name, value]) => name.startsWith("price_") && String(value).trim() !== "")
+      .map(([name, value]) => [name.slice(6), String(value)])),
+    duration_days: 365,
     is_active: text(formData, "is_active") === "1",
     display_order: numberOrUndefined(formData, "display_order") ?? 0,
   };
@@ -260,10 +260,26 @@ export async function saveSubscriptionPlanAction(
       id ? `/admin/subscription-plans/${id}` : "/admin/subscription-plans",
       { method: id ? "PATCH" : "POST", token, body },
     );
-    revalidatePath("/admin/subscriptions");
+    revalidatePath("/admin/subscriptions", "layout");
     return { success: true, message: message || "Subscription plan saved." };
   } catch (error) {
     return errorResult(error, "Failed to save subscription plan.");
+  }
+}
+
+export async function setSubscriptionPlanActiveAction(id: number, active: boolean): Promise<AdminActionResult> {
+  const token = await getSessionToken();
+  if (!token) return { success: false, message: "Authentication required." };
+  try {
+    const { message } = await callLaravel("/admin/subscription-plans/" + id, {
+      method: "PATCH",
+      token,
+      body: { is_active: active },
+    });
+    revalidatePath("/admin/subscriptions", "layout");
+    return { success: true, message };
+  } catch (error) {
+    return errorResult(error, "Plan status could not be updated.");
   }
 }
 
@@ -281,9 +297,10 @@ export async function manualAssignSubscriptionAction(
         farmer_code: text(formData, "farmer_code"),
         plan_id: Number(formData.get("plan_id") ?? 0),
         notes: optionalText(formData, "notes"),
+        confirm_manual_activation: formData.get("confirm_manual_activation") === "on",
       },
     });
-    revalidatePath("/admin/subscriptions");
+    revalidatePath("/admin/subscriptions", "layout");
     return { success: true, message: message || "Subscription assigned." };
   } catch (error) {
     return errorResult(error, "Failed to assign subscription.");
@@ -298,10 +315,67 @@ export async function verifyAdminPaymentAction(id: number): Promise<AdminActionR
       method: "POST",
       token,
     });
-    revalidatePath("/admin/subscriptions");
+    revalidatePath("/admin/subscriptions", "layout");
     return { success: true, message: message || "Payment verification attempted." };
   } catch (error) {
     return errorResult(error, "Payment verification failed.");
+  }
+}
+
+export async function updateSubscriptionPaymentAction(
+  operation: "cash" | "review-cash" | "cancel",
+  fields: { id?: number; farmer_code?: string; plan_id?: number; decision?: "verify" | "reject"; received?: boolean; reference?: string; reason?: string },
+): Promise<AdminActionResult> {
+  const token = await getSessionToken();
+  if (!token) return { success: false, message: "Authentication required." };
+
+  const { id, ...body } = fields;
+  const path = operation === "cash" ? "/admin/subscription-payments/cash"
+    : operation === "review-cash" ? "/admin/subscription-payments/" + id + "/review-cash"
+      : "/admin/subscriptions/" + id + "/cancel";
+  try {
+    const { message } = await callLaravel(path, { method: "POST", token, body });
+    revalidatePath("/admin/subscriptions", "layout");
+    return { success: true, message };
+  } catch (error) {
+    return errorResult(error, "The request could not be completed.");
+  }
+}
+
+export async function updatePaymentSettingsAction(
+  method: "cash" | "dynamix_qr",
+  formData: FormData,
+): Promise<AdminActionResult> {
+  const token = await getSessionToken();
+  if (!token) return { success: false, message: "Authentication required." };
+  const body = {
+    enabled: formData.get("enabled") === "on",
+    country_codes: formData.getAll("country_codes"),
+    ...(method === "dynamix_qr" ? {
+      merchant_id: optionalText(formData, "merchant_id"),
+      api_key: optionalText(formData, "api_key"),
+      webhook_secret: optionalText(formData, "webhook_secret"),
+      clear_credentials: formData.get("clear_credentials") === "on",
+    } : {}),
+  };
+  try {
+    const { message } = await callLaravel("/admin/payment-settings/" + method, { method: "PUT", token, body });
+    revalidatePath("/admin/settings/payments");
+    revalidatePath("/farmer/subscription");
+    return { success: true, message };
+  } catch (error) {
+    return errorResult(error, "Payment settings could not be saved.");
+  }
+}
+
+export async function testQrGatewayAction(): Promise<AdminActionResult> {
+  const token = await getSessionToken();
+  if (!token) return { success: false, message: "Authentication required." };
+  try {
+    const { message } = await callLaravel("/admin/payment-settings/dynamix-qr/test", { method: "POST", token });
+    return { success: true, message };
+  } catch (error) {
+    return errorResult(error, "The gateway could not be reached.");
   }
 }
 
@@ -324,6 +398,9 @@ export async function saveVeterinarianAction(
     specialization: optionalText(formData, "specialization") ?? null,
     license_number: optionalText(formData, "license_number") ?? null,
     country_id: numberOrUndefined(formData, "country_id") ?? null,
+    province_id: numberOrUndefined(formData, "province_id") ?? null,
+    district_id: numberOrUndefined(formData, "district_id") ?? null,
+    municipality_id: numberOrUndefined(formData, "municipality_id") ?? null,
     available_days: days,
     available_from: optionalText(formData, "available_from") ?? null,
     available_to: optionalText(formData, "available_to") ?? null,

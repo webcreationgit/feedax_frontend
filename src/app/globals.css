@@ -11,18 +11,18 @@
   --font-sidebar:
     var(--font-nunito), "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
-  /* Brand — agricultural green + dark forest theme */
-  --color-brand-50: #ecfdf3;
-  --color-brand-100: #d1fadf;
-  --color-brand-200: #a6f4c5;
-  --color-brand-300: #6ce9a6;
-  --color-brand-400: #32d583;
-  --color-brand-500: #12b76a;
-  --color-brand-600: #039855;
-  --color-brand-700: #027a48;
-  --color-brand-800: #05603a;
-  --color-brand-900: #054f31;
-  --color-brand-950: #033521;
+  /* Brand — FEEDAX royal blue theme (#224D89) */
+  --color-brand-50: #eef4fb;
+  --color-brand-100: #dce7f6;
+  --color-brand-200: #b9cfed;
+  --color-brand-300: #8cb0e0;
+  --color-brand-400: #5a8ad0;
+  --color-brand-500: #3669b8;
+  --color-brand-600: #2a59a1;
+  --color-brand-700: #224d89;
+  --color-brand-800: #1b3e6f;
+  --color-brand-900: #153159;
+  --color-brand-950: #0d1f3a;
 
   /* Surfaces and text */
   --color-canvas: #f5f7f8;
@@ -159,4 +159,114 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Rich text rendered from the website CMS (home sections and card detail pages). */
+.website-rich-text {
+  color: #344054;
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+
+.website-rich-text > * + * {
+  margin-top: 0.85rem;
+}
+
+.website-rich-text h2 {
+  color: #153159;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.website-rich-text h3 {
+  color: #153159;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.website-rich-text h4 {
+  color: #153159;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.website-rich-text a {
+  color: #224d89;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.website-rich-text ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+
+.website-rich-text ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+
+.website-rich-text li + li {
+  margin-top: 0.3rem;
+}
+
+.website-rich-text blockquote {
+  border-left: 3px solid #38a810;
+  background: #f5f7f8;
+  padding: 0.6rem 0.9rem;
+  color: #475467;
+}
+
+.website-rich-text img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+
+.website-rich-text table {
+  width: 100%;
+  border-collapse: collapse;
+  overflow: hidden;
+  font-size: 0.85rem;
+}
+
+.website-rich-text th,
+.website-rich-text td {
+  border: 1px solid #d0d5dd;
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.website-rich-text th {
+  background: #eef4fb;
+  color: #153159;
+  font-weight: 700;
+}
+
+.website-rich-text hr {
+  border-color: #e4e7ec;
+}
+
+.website-rich-text-invert {
+  color: #ffffff;
+}
+
+.website-rich-text-invert h2,
+.website-rich-text-invert h3,
+.website-rich-text-invert h4,
+.website-rich-text-invert a {
+  color: #ffffff;
+}
+
+/* Tiptap editor placeholder */
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: #98a2b3;
+  float: left;
+  height: 0;
+  pointer-events: none;
 }

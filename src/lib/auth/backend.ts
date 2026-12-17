@@ -153,6 +153,53 @@ export async function callLaravel<T>(
   };
 }
 
+/** Multipart upload helper for image endpoints. Server-only. */
+export async function callLaravelMultipart<T>(
+  path: string,
+  field: string,
+  file: File,
+  token: string,
+): Promise<{ data: T; message: string }> {
+  const url = `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+  const form = new FormData();
+  form.append(field, file, file.name || "upload.jpg");
+
+  let response: Response;
+
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: form,
+      cache: "no-store",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch {
+    throw new LaravelError("The service is unavailable.", 502);
+  }
+
+  const payload = (await response.json().catch(() => null)) as Envelope<T> | null;
+
+  if (!response.ok) {
+    throw new LaravelError(
+      payload && typeof payload.message === "string"
+        ? payload.message
+        : "The upload failed.",
+      response.status,
+      isErrorMap(payload?.errors) ? payload.errors : undefined,
+    );
+  }
+
+  if (!payload || payload.success !== true) {
+    throw new LaravelError("The service returned an invalid response.", 502);
+  }
+
+  return { data: payload.data as T, message: payload.message ?? "" };
+}
+
 function readPreferredLanguage(value: unknown): PreferredLanguage {
   return value === "en" ? "en" : "ne";
 }

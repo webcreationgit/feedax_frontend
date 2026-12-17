@@ -1,14 +1,13 @@
+import { createHash } from "node:crypto";
+import { cache } from "react";
+
 import { callLaravel } from "@/lib/auth/backend";
 import { getSessionToken } from "@/lib/auth/session";
 
-import { lastDays, lastSevenDays, normalizeAdminDashboardDays } from "./period";
+import { lastSevenDays, normalizeAdminDashboardDays } from "./period";
 import type {
   AdminDashboardData,
-  AdminFeedSummary,
-  AdminMilkSummary,
-  AdminStaffSummary,
   AnimalSummary,
-  DataQualityFlag,
   FarmListItem,
   FarmVisit,
   FarmerDashboardCalvingItem,
@@ -20,49 +19,9 @@ import type {
   FarmerProfile,
   FeedSummary,
   MilkSummary,
-  StaffActivityRow,
   StaffDashboardData,
   StaffFollowup,
 } from "./types";
-
-interface CompanyReportSummary {
-  farmers_registered_in_period: number;
-  farms_created_in_period: number;
-  animals_registered_in_period: number;
-  milk: {
-    total_litres: number;
-    records: number;
-    recorded_days: number;
-    missing_days: number;
-    coverage_pct: number | null;
-    farms_reporting: number;
-  };
-  feed: {
-    records_included: number;
-    records_excluded: number;
-    groups: number;
-    totals_by_base_unit: Record<string, number>;
-  };
-}
-
-interface StaffReportSummary {
-  staff_in_scope: number;
-  visits: number;
-  completed_visits: number;
-  farmers_served: number;
-  followups_overdue_now: number;
-}
-
-export interface AdminDashboardAccess {
-  canViewFarmers: boolean;
-  canViewFarms: boolean;
-  canViewAnimals: boolean;
-  canViewStaff: boolean;
-  canViewFollowups: boolean;
-  canViewCompany: boolean;
-  canViewStaffActivity: boolean;
-  canViewDataQuality: boolean;
-}
 
 interface Page<T> {
   rows: T[];
@@ -96,16 +55,6 @@ async function getOne<T>(token: string, path: string): Promise<T> {
 async function safeOne<T>(token: string, path: string): Promise<T | null> {
   try {
     return await getOne<T>(token, path);
-  } catch {
-    return null;
-  }
-}
-
-async function getReport<T>(token: string, path: string): Promise<T | null> {
-  try {
-    const { data } = await callLaravel<T>(path, { token });
-
-    return data;
   } catch {
     return null;
   }
@@ -271,210 +220,38 @@ export async function loadStaffDashboard(): Promise<StaffDashboardData> {
   };
 }
 
-function readFiniteNumber(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-function toMilkSummary(
-  value: CompanyReportSummary["milk"] | undefined,
-): AdminMilkSummary | null {
-  if (!value) return null;
-
-  const totalLitres = readFiniteNumber(value.total_litres);
-  const records = readFiniteNumber(value.records);
-  const recordedDays = readFiniteNumber(value.recorded_days);
-  const missingDays = readFiniteNumber(value.missing_days);
-  const farmsReporting = readFiniteNumber(value.farms_reporting);
-
-  if (
-    totalLitres === null ||
-    records === null ||
-    recordedDays === null ||
-    missingDays === null ||
-    farmsReporting === null
-  ) {
-    return null;
-  }
-
-  return {
-    totalLitres,
-    records,
-    recordedDays,
-    missingDays,
-    coveragePct: readFiniteNumber(value.coverage_pct),
-    farmsReporting,
-  };
-}
-
-function toFeedSummary(
-  value: CompanyReportSummary["feed"] | undefined,
-): AdminFeedSummary | null {
-  if (!value) return null;
-
-  const recordsIncluded = readFiniteNumber(value.records_included);
-  const recordsExcluded = readFiniteNumber(value.records_excluded);
-  const groups = readFiniteNumber(value.groups);
-
-  if (recordsIncluded === null || recordsExcluded === null || groups === null) {
-    return null;
-  }
-
-  const totalsByBaseUnit = Object.fromEntries(
-    Object.entries(value.totals_by_base_unit ?? {}).filter(
-      (entry): entry is [string, number] =>
-        typeof entry[1] === "number" && Number.isFinite(entry[1]),
-    ),
-  );
-
-  return { recordsIncluded, recordsExcluded, groups, totalsByBaseUnit };
-}
-
-function toStaffSummary(value: StaffReportSummary | undefined): AdminStaffSummary | null {
-  if (!value) return null;
-
-  const staffInScope = readFiniteNumber(value.staff_in_scope);
-  const visits = readFiniteNumber(value.visits);
-  const completedVisits = readFiniteNumber(value.completed_visits);
-  const farmersServed = readFiniteNumber(value.farmers_served);
-  const followupsOverdueNow = readFiniteNumber(value.followups_overdue_now);
-
-  if (
-    staffInScope === null ||
-    visits === null ||
-    completedVisits === null ||
-    farmersServed === null ||
-    followupsOverdueNow === null
-  ) {
-    return null;
-  }
-
-  return {
-    staffInScope,
-    visits,
-    completedVisits,
-    farmersServed,
-    followupsOverdueNow,
-  };
-}
-
-function maybePage<T>(
-  enabled: boolean,
-  token: string,
-  path: string,
-): Promise<Page<T> | null> {
-  return enabled ? safePage<T>(token, path) : Promise.resolve(null);
-}
+const ADMIN_DASHBOARD_MEMO_TTL_MS = 15_000;
+const ADMIN_DASHBOARD_MEMO_MAX = 200;
+const adminDashboardMemo = new Map<string, { at: number; data: AdminDashboardData }>();
 
 /**
- * Loads every dashboard value once on the server. Personal counts and report
- * rows are permission-filtered before requests are made, and unavailable
- * reads stay null instead of becoming invented zeroes.
+ * Loads the whole admin dashboard with one request. The backend aggregates
+ * every value in SQL and enforces the same permissions as the list endpoints.
+ * A short token-keyed memo keeps route changes instant without stale data.
  */
-export async function loadAdminDashboard(
-  access: AdminDashboardAccess,
-  requestedDays = 7,
-): Promise<AdminDashboardData> {
-  const token = await requireToken();
-  const days = normalizeAdminDashboardDays(requestedDays);
-  const { from, to } = lastDays(days);
-  const period = new URLSearchParams({ from, to }).toString();
+export const loadAdminDashboard = cache(
+  async (requestedDays = 7): Promise<AdminDashboardData> => {
+    const token = await requireToken();
+    const days = normalizeAdminDashboardDays(requestedDays);
+    const key = `${createHash("sha256").update(token).digest("hex")}:${days}`;
+    const now = Date.now();
+    const cached = adminDashboardMemo.get(key);
 
-  const [
-    totalFarmers,
-    activeFarmers,
-    totalFarms,
-    totalAnimals,
-    activeAnimals,
-    totalStaff,
-    activeStaff,
-    openFollowups,
-    inProgressFollowups,
-    company,
-    staffActivity,
-    flags,
-  ] = await Promise.all([
-    maybePage<unknown>(access.canViewFarmers, token, "/farmers?per_page=1"),
-    maybePage<unknown>(
-      access.canViewFarmers,
-      token,
-      "/farmers?membership_status=active&per_page=1",
-    ),
-    maybePage<unknown>(access.canViewFarms, token, "/farms?per_page=1"),
-    maybePage<unknown>(access.canViewAnimals, token, "/animals?per_page=1"),
-    maybePage<unknown>(
-      access.canViewAnimals,
-      token,
-      "/animals?animal_status=active&per_page=1",
-    ),
-    maybePage<unknown>(access.canViewStaff, token, "/staff?per_page=1"),
-    maybePage<unknown>(
-      access.canViewStaff,
-      token,
-      "/staff?employment_status=active&per_page=1",
-    ),
-    maybePage<unknown>(
-      access.canViewFollowups,
-      token,
-      "/followups?status=open&per_page=1",
-    ),
-    maybePage<unknown>(
-      access.canViewFollowups,
-      token,
-      "/followups?status=in_progress&per_page=1",
-    ),
-    access.canViewCompany
-      ? getReport<{ summary: CompanyReportSummary }>(token, `/reports/company?${period}`)
-      : Promise.resolve(null),
-    access.canViewStaffActivity
-      ? getReport<{ summary: StaffReportSummary; rows: StaffActivityRow[] }>(
-          token,
-          `/reports/staff?${period}&per_page=100`,
-        )
-      : Promise.resolve(null),
-    maybePage<DataQualityFlag>(
-      access.canViewDataQuality,
-      token,
-      "/data-quality-flags?status=open&per_page=5",
-    ),
-  ]);
+    if (cached && now - cached.at < ADMIN_DASHBOARD_MEMO_TTL_MS) {
+      return cached.data;
+    }
 
-  const summary = company?.summary;
-  const staffSummary = toStaffSummary(staffActivity?.summary);
+    const { data } = await callLaravel<AdminDashboardData>(
+      `/dashboard/admin?days=${days}`,
+      { token },
+    );
 
-  return {
-    period: { days, from, to, reportingDate: to },
-    metrics: {
-      totalFarmers: totalFarmers?.total ?? null,
-      activeFarmers: activeFarmers?.total ?? null,
-      totalFarms: totalFarms?.total ?? null,
-      totalAnimals: totalAnimals?.total ?? null,
-      activeAnimals: activeAnimals?.total ?? null,
-      totalStaff: totalStaff?.total ?? null,
-      activeStaff: activeStaff?.total ?? null,
-      milkLitres: summary ? (toMilkSummary(summary.milk)?.totalLitres ?? null) : null,
-      feedRecords: summary
-        ? (toFeedSummary(summary.feed)?.recordsIncluded ?? null)
-        : null,
-      pendingFollowups:
-        openFollowups && inProgressFollowups
-          ? openFollowups.total + inProgressFollowups.total
-          : null,
-      openFlags: flags?.total ?? null,
-    },
-    periodMetrics: {
-      farmersRegistered: summary?.farmers_registered_in_period ?? null,
-      farmsCreated: summary?.farms_created_in_period ?? null,
-      animalsRegistered: summary?.animals_registered_in_period ?? null,
-    },
-    milk: toMilkSummary(summary?.milk),
-    feed: toFeedSummary(summary?.feed),
-    staff:
-      staffSummary && staffActivity
-        ? {
-            summary: staffSummary,
-            rows: Array.isArray(staffActivity.rows) ? staffActivity.rows : [],
-          }
-        : null,
-    flags: flags?.rows ?? null,
-  };
-}
+    if (adminDashboardMemo.size >= ADMIN_DASHBOARD_MEMO_MAX) {
+      const oldestKey = adminDashboardMemo.keys().next().value;
+      if (oldestKey) adminDashboardMemo.delete(oldestKey);
+    }
+    adminDashboardMemo.set(key, { at: now, data });
+
+    return data;
+  },
+);

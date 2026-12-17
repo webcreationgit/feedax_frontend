@@ -8,15 +8,10 @@ import { useTranslation } from "@/hooks/use-translation";
 import type { TranslationKey } from "@/lib/i18n";
 import { formatBusinessDate, formatDateTime } from "@/lib/i18n/format";
 
-export interface AdminDashboardRecents {
-  farmers: Array<{ code: string; name: string; at: string | null }>;
-  farms: Array<{ code: string; name: string; at: string | null }>;
-  visits: Array<{ id: number; label: string; at: string | null; status: string | null }>;
-  followups: Array<{ id: number; label: string; at: string | null; status: string | null }>;
-}
+import type { AdminDashboardRecents as AdminDashboardRecentsData } from "./types";
 
 const groups: Array<{
-  key: keyof AdminDashboardRecents;
+  key: keyof AdminDashboardRecentsData;
   titleKey: TranslationKey;
   href: string;
 }> = [
@@ -26,7 +21,7 @@ const groups: Array<{
   { key: "followups", titleKey: "dash.recents.followups", href: "/admin/followups" },
 ];
 
-export function AdminDashboardRecents({ recents }: { recents: AdminDashboardRecents }) {
+export function AdminDashboardRecents({ recents }: { recents: AdminDashboardRecentsData }) {
   const { t, locale } = useTranslation();
 
   const empty = groups.every((group) => recents[group.key].length === 0);

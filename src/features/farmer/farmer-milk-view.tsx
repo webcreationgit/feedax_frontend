@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Plus, X } from "lucide-react";
+import { ArrowLeft, Pencil, Plus, X } from "lucide-react";
 
 import { useActionState, useMemo, useRef, useState } from "react";
 
@@ -307,37 +307,31 @@ export function FarmerMilkView({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t("farmer.nav.milk")}
-
+        title={tab === "add" ? t("farmer.panel.recordMilk") : t("farmer.nav.milk")}
         description={t("farmer.panel.milk.subtitle")}
-
         actions={
-          <Button type="button" onClick={() => setTab("add")}>
-            <Plus className="size-4" aria-hidden="true" />
-
-            {t("farmer.panel.recordMilk")}
-          </Button>
+          tab === "add" ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setTab("history")}
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              {t("common.back")}
+            </Button>
+          ) : (
+            <Button type="button" onClick={() => setTab("add")}>
+              <Plus className="size-4" aria-hidden="true" />
+              {t("farmer.panel.recordMilk")}
+            </Button>
+          )
         }
       />
 
-      {/* Records first: recording is a secondary action. */}
-
-      <TabStrip
-        ariaLabel={t("farmer.nav.milk")}
-        items={
-          [
-            { id: "history", label: t("farmer.panel.history") },
-            { id: "add", label: t("farmer.panel.recordMilk") },
-          ] as const
-        }
-        value={tab}
-        onChange={setTab}
-      />
-
-      {/* TAB 2: RECORD MILK FORM */}
+      {/* RECORD MILK STANDALONE VIEW */}
 
       {tab === "add" && (
-        <Card className="mx-auto max-w-2xl">
+        <Card className="w-full">
           <div className="mb-5 space-y-1">
             <h2 className="text-lg font-bold text-ink">{t("farmer.panel.recordMilk")}</h2>
 

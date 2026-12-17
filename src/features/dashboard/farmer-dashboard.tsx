@@ -154,7 +154,7 @@ export function FarmerDashboardView({ data }: { data: FarmerDashboardData }) {
       tone: "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100",
     },
     {
-      href: "/farmer/health?tab=add-health",
+      href: "/farmer/health/create",
       label: t("farmer.panel.addHealth"),
       icon: HeartPulse,
       tone: "bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100",

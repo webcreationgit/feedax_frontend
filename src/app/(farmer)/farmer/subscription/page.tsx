@@ -17,6 +17,7 @@ export const metadata: Metadata = {
 
 interface Overview {
   country_code: string;
+  payment_methods: ("cash" | "dynamix_qr")[];
   plans: SubscriptionPlanOption[];
   current_subscription: FarmerSubscriptionRow | null;
   subscriptions: FarmerSubscriptionRow[];
@@ -27,6 +28,7 @@ export default async function FarmerSubscriptionPage() {
   await requireRole("farmer", "/farmer/subscription");
   const overview = await loadFarmerResource<Overview>("/subscriptions/overview", {
     country_code: "NP",
+    payment_methods: [],
     plans: [],
     current_subscription: null,
     subscriptions: [],
@@ -36,6 +38,7 @@ export default async function FarmerSubscriptionPage() {
   return (
     <SubscriptionView
       countryCode={overview.country_code}
+      paymentMethods={overview.payment_methods ?? []}
       plans={overview.plans}
       current={overview.current_subscription}
       subscriptions={overview.subscriptions}

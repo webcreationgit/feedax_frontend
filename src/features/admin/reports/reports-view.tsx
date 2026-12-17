@@ -11,8 +11,10 @@ import { Card } from "@/components/ui/card";
 import type { DataTableColumn } from "@/components/ui/data-table";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
+import { TabStrip } from "@/components/ui/tabs";
 import { RestronpSnCell, RestronpStatusPill, statusToneForValue } from "@/features/admin/restronp-ui";
 import type { AdminListResult } from "@/features/admin/types";
+import { ReportsPanel } from "@/features/farmer/reports-panel";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatDateTime, formatNumber } from "@/lib/i18n/format";
 
@@ -22,14 +24,25 @@ import type { AdminReportCatalogItem, AdminReportExportLog } from "./types";
 export function ReportsManagementView({
   catalog,
   exportsResult,
+  farms = [],
+  initialTab = "reports",
 }: {
   catalog: AdminReportCatalogItem[];
   exportsResult: AdminListResult<AdminReportExportLog>;
+  farms?: Array<{ farm_code: string; farm_name: string }>;
+  initialTab?: "reports" | "pdf";
 }) {
   const { t, locale } = useTranslation();
+  const isNe = locale === "ne";
   const router = useRouter();
+  const [tab, setTab] = useState<"reports" | "pdf">(initialTab);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  function selectTab(next: "reports" | "pdf") {
+    setTab(next);
+    window.history.replaceState(null, "", next === "pdf" ? "/admin/reports?tab=pdf" : "/admin/reports");
+  }
 
   const handleExport = (code: string) => {
     setFeedback(null);
@@ -165,33 +178,49 @@ export function ReportsManagementView({
         <p className="text-xs text-muted">{t("admin.reports.description")}</p>
       </div>
 
-      {feedback && (
-        <Alert tone={feedback.ok ? "success" : "danger"}>{feedback.text}</Alert>
-      )}
+      <TabStrip
+        ariaLabel={t("admin.reports.title")}
+        value={tab}
+        onChange={selectTab}
+        items={[
+          { id: "reports", label: isNe ? "रिपोर्ट र CSV निर्यात" : "Reports & CSV Exports" },
+          { id: "pdf", label: isNe ? "फार्म PDF रिपोर्टहरू" : "Farm PDF Reports" },
+        ]}
+      />
 
-      <Card padded={false} className="overflow-hidden border border-line bg-surface">
-        <DataTable
-          columns={catalogColumns}
-          rows={catalog}
-          rowKey={(r) => r.code}
-          caption={t("admin.reports.title")}
-          empty={<EmptyState compact title={t("admin.reports.empty")} />}
-        />
-      </Card>
+      {tab === "pdf" ? (
+        <ReportsPanel farms={farms} />
+      ) : (
+        <>
+          {feedback && (
+            <Alert tone={feedback.ok ? "success" : "danger"}>{feedback.text}</Alert>
+          )}
 
-      {exportsResult.status === "ok" && (
-        <div className="space-y-2">
-          <h2 className="text-base font-bold text-ink">{t("admin.reports.exports")}</h2>
           <Card padded={false} className="overflow-hidden border border-line bg-surface">
             <DataTable
-              columns={exportColumns}
-              rows={exportsResult.rows}
-              rowKey={(r) => String(r.id)}
-              caption={t("admin.reports.exports")}
-              empty={<EmptyState compact title={t("admin.reports.exportsEmpty")} />}
+              columns={catalogColumns}
+              rows={catalog}
+              rowKey={(r) => r.code}
+              caption={t("admin.reports.title")}
+              empty={<EmptyState compact title={t("admin.reports.empty")} />}
             />
           </Card>
-        </div>
+
+          {exportsResult.status === "ok" && (
+            <div className="space-y-2">
+              <h2 className="text-base font-bold text-ink">{t("admin.reports.exports")}</h2>
+              <Card padded={false} className="overflow-hidden border border-line bg-surface">
+                <DataTable
+                  columns={exportColumns}
+                  rows={exportsResult.rows}
+                  rowKey={(r) => String(r.id)}
+                  caption={t("admin.reports.exports")}
+                  empty={<EmptyState compact title={t("admin.reports.exportsEmpty")} />}
+                />
+              </Card>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

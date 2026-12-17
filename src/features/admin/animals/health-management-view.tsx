@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 
@@ -372,29 +372,42 @@ export function HealthManagementView({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Tooltip content="Record a new vaccination given to an animal">
+          {tab === "add" ? (
             <Button
               type="button"
               variant="secondary"
-              onClick={() => {
-                setTab("vaccinations");
-                setShowVaxForm(true);
-              }}
+              onClick={() => setTab("dashboard")}
             >
-              <Plus className="mr-1.5 size-4" />
-              Add Vaccine
+              <ArrowLeft className="mr-1.5 size-4" />
+              Back to Animal Health
             </Button>
-          </Tooltip>
-          <Tooltip content="Add a checkup or treatment record">
-            <Button
-              type="button"
-              onClick={() => setTab("add")}
-              className="bg-brand-600 text-white hover:bg-brand-700"
-            >
-              <Plus className="mr-1.5 size-4" />
-              Add Health Record
-            </Button>
-          </Tooltip>
+          ) : (
+            <>
+              <Tooltip content="Record a new vaccination given to an animal">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    setTab("vaccinations");
+                    setShowVaxForm(true);
+                  }}
+                >
+                  <Plus className="mr-1.5 size-4" />
+                  Add Vaccine
+                </Button>
+              </Tooltip>
+              <Tooltip content="Add a checkup or treatment record">
+                <Button
+                  type="button"
+                  onClick={() => setTab("add")}
+                  className="bg-brand-600 text-white hover:bg-brand-700"
+                >
+                  <Plus className="mr-1.5 size-4" />
+                  Add Health Record
+                </Button>
+              </Tooltip>
+            </>
+          )}
         </div>
       </div>
 
@@ -443,20 +456,21 @@ export function HealthManagementView({
         </Card>
       </div>
 
-      <TabStrip
-        ariaLabel="Animal health sections"
-        items={
-          [
-            { id: "dashboard", label: "Overview" },
-            { id: "records", label: "Health Records" },
-            { id: "add", label: "Add Health Record" },
-            { id: "vaccinations", label: "Vaccines" },
-            { id: "history", label: "Health History" },
-          ] as const
-        }
-        value={tab}
-        onChange={setTab}
-      />
+      {tab !== "add" && (
+        <TabStrip
+          ariaLabel="Animal health sections"
+          items={
+            [
+              { id: "dashboard", label: "Overview" },
+              { id: "records", label: "Health Records" },
+              { id: "vaccinations", label: "Vaccines" },
+              { id: "history", label: "Health History" },
+            ] as const
+          }
+          value={tab}
+          onChange={setTab}
+        />
+      )}
 
       {healthResult.status !== "ok" ? (
         <AdminListUnavailable status={healthResult.status} />

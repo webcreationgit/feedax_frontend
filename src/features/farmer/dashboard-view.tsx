@@ -170,7 +170,7 @@ export function FarmerDashboardView({ data }: { data: FarmerDashboardData | null
       primary: false,
     },
     {
-      href: "/farmer/health?tab=add-supplement",
+      href: "/farmer/health/create?type=supplement",
       label: isNe ? "सप्लिमेन्ट थप्नुहोस्" : "Add Supplement",
       sub: isNe ? "पोषण र भिटामिन" : "Minerals & supplements",
       icon: Pill,
@@ -184,7 +184,7 @@ export function FarmerDashboardView({ data }: { data: FarmerDashboardData | null
       primary: false,
     },
     {
-      href: "/farmer/health?tab=add-health",
+      href: "/farmer/health/create",
       label: isNe ? "स्वास्थ्य टिप्नुहोस्" : "Add Health Record",
       sub: isNe ? "उपचार वा खोप" : "Illness, treatment or vaccine",
       icon: HeartPulse,

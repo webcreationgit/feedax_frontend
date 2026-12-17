@@ -290,7 +290,7 @@ export function FarmerFarmDetailView({
             {t("farmer.panel.addFeed")}
           </Link>
           <Link
-            href={`/farmer/health?tab=add-health&farm=${encodedFarm}`}
+            href={`/farmer/health/create?farm=${encodedFarm}`}
             className="font-semibold text-brand-600 hover:underline"
           >
             {t("farmer.panel.addHealth")}

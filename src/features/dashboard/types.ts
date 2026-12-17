@@ -221,6 +221,30 @@ export interface AdminDashboardPeriod {
   reportingDate: string;
 }
 
+export interface AdminDashboardRecents {
+  farmers: Array<{ code: string; name: string; at: string | null }>;
+  farms: Array<{ code: string; name: string; at: string | null }>;
+  visits: Array<{ id: number; label: string; at: string | null; status: string | null }>;
+  followups: Array<{ id: number; label: string; at: string | null; status: string | null }>;
+}
+
+export interface AdminDashboardActivityPoint {
+  date: string;
+  farmers: number;
+  farms: number;
+  animals: number;
+}
+
+export interface AdminDashboardMilkPoint {
+  date: string;
+  litres: number;
+}
+
+export interface AdminDashboardCharts {
+  activity: AdminDashboardActivityPoint[];
+  milk: AdminDashboardMilkPoint[];
+}
+
 export interface AdminDashboardData {
   period: AdminDashboardPeriod;
   metrics: AdminDashboardMetrics;
@@ -236,4 +260,6 @@ export interface AdminDashboardData {
     rows: StaffActivityRow[];
   } | null;
   flags: DataQualityFlag[] | null;
+  recents: AdminDashboardRecents;
+  charts: AdminDashboardCharts;
 }

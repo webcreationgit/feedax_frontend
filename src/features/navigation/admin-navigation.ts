@@ -177,12 +177,6 @@ export const adminNavigation: readonly AdminNavigationSection[] = [
         permission: ["milk_sale.manage", "milk_sale.view"],
       },
       {
-        href: "/admin/subscriptions",
-        labelKey: "admin.nav.subscriptions",
-        icon: "loyalty",
-        permission: ["subscription.manage", "subscription.view"],
-      },
-      {
         href: "/admin/visits",
         labelKey: "admin.nav.visits",
         description: "Record and review staff farm visits",
@@ -196,39 +190,51 @@ export const adminNavigation: readonly AdminNavigationSection[] = [
         icon: "followups",
         permission: "followup.view",
       },
-    ],
-  },
-  {
-    titleKey: "admin.nav.engagement",
-    items: [
-      {
-        href: "/admin/loyalty",
-        labelKey: "admin.nav.loyalty",
-        icon: "loyalty",
-        permission: "loyalty.view",
-      },
       {
         href: "/admin/support",
         labelKey: "admin.nav.support",
         icon: "support",
         permission: "support.view",
       },
+    ],
+  },
+  {
+    titleKey: "admin.nav.subscriptions",
+    items: [
+      { href: "/admin/subscriptions/plans", labelKey: "admin.nav.subscriptionPlans", icon: "loyalty", permission: "subscription.manage" },
+      { href: "/admin/subscriptions/farmers", labelKey: "admin.nav.farmerSubscriptions", icon: "farmers", permission: "subscription.manage" },
+      { href: "/admin/subscriptions/payments", labelKey: "admin.nav.payments", icon: "reports", permission: "subscription.manage" },
+    ],
+  },
+  {
+    titleKey: "admin.nav.notificationsGroup",
+    items: [
       {
-        href: "/admin/notifications",
-        labelKey: "admin.nav.notifications",
+        href: "/admin/notifications/broadcast",
+        labelKey: "admin.nav.broadcast",
+        description: "Send or schedule SMS, Email, and In-App broadcasts",
+        icon: "notifications",
+        permission: "notification.manage",
+      },
+      {
+        href: "/admin/notifications/sms-logs",
+        labelKey: "admin.nav.smsLogs",
+        description: "Centralized SMS delivery history, status, and retries",
+        icon: "notifications",
+        permission: ["notification.manage", "sms.manage"],
+      },
+      {
+        href: "/admin/notifications/in-app-logs",
+        labelKey: "admin.nav.inAppLogs",
+        description: "Centralized in-app notification history and read status",
         icon: "notifications",
       },
       {
-        href: "/admin/settings/sms",
-        labelKey: "admin.nav.smsSettings",
+        href: "/admin/notifications/email-logs",
+        labelKey: "admin.nav.emailLogs",
+        description: "Centralized email delivery history and retries",
         icon: "notifications",
-        permission: "sms.manage",
-      },
-      {
-        href: "/admin/sms-reports",
-        labelKey: "admin.nav.smsReports",
-        icon: "reports",
-        permission: "sms.manage",
+        permission: "notification.manage",
       },
     ],
   },
@@ -252,12 +258,6 @@ export const adminNavigation: readonly AdminNavigationSection[] = [
         labelKey: "admin.nav.dataQuality",
         icon: "quality",
         permission: "data.quality.view",
-      },
-      {
-        href: "/admin/pdf-reports",
-        labelKey: "admin.nav.pdfReports",
-        icon: "reports",
-        permission: ["report.pdf", "report.company_overview.view"],
       },
     ],
   },
@@ -342,12 +342,44 @@ export const adminNavigation: readonly AdminNavigationSection[] = [
         icon: "activity",
         permission: "audit.view",
       },
+    ],
+  },
+  {
+    titleKey: "admin.nav.websiteGroup",
+    items: [
+      {
+        href: "/admin/website",
+        labelKey: "admin.nav.websiteHome",
+        description: "Edit every home page section, hero banner, text and image",
+        icon: "settings",
+        permission: "website.manage",
+      },
+      {
+        href: "/admin/website/cards",
+        labelKey: "admin.nav.websiteCards",
+        description: "Manage dynamic home cards and their detail pages",
+        icon: "reports",
+        permission: "website.manage",
+      },
+    ],
+  },
+  {
+    titleKey: "admin.nav.settingsGroup",
+    items: [
       {
         href: "/admin/settings",
         labelKey: "admin.nav.settings",
         icon: "settings",
         permission: ["role.manage", "user.manage"],
       },
+      {
+        href: "/admin/settings/notifications",
+        labelKey: "admin.nav.notificationSettings",
+        description: "Communication platforms, templates, automation, and schedules",
+        icon: "notifications",
+        permission: ["notification.manage", "sms.manage"],
+      },
+      { href: "/admin/settings/payments", labelKey: "admin.nav.paymentSettings", icon: "settings", permission: "subscription.manage" },
       {
         href: "/admin/settings/countries",
         labelKey: "admin.nav.countries",

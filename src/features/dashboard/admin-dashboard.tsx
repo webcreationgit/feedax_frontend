@@ -7,6 +7,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { formatBusinessDate } from "@/lib/i18n/format";
 
 import { AdminDashboardAlerts } from "./admin-dashboard-alerts";
+import { AdminDashboardChartsSection } from "./admin-dashboard-charts";
 import { AdminDashboardSections } from "./admin-dashboard-sections";
 import { AdminDashboardStats } from "./admin-dashboard-stats";
 import type { AdminDashboardData } from "./types";
@@ -73,6 +74,7 @@ export function AdminDashboardView({ data }: { data: AdminDashboardData }) {
 
       {periodIsEmpty && <Alert tone="info">{t("dash.overview.empty")}</Alert>}
 
+      <AdminDashboardChartsSection charts={data.charts} />
       <AdminDashboardSections data={data} />
       <AdminDashboardAlerts data={data} />
     </div>

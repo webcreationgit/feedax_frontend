@@ -98,7 +98,7 @@ export function FarmerAnimalDetailsView({
             {t("farmer.panel.recordMilk")}
           </Link>
           <Link
-            href={`/farmer/health?tab=add-health&farm=${encodedFarm}&animal=${encodedAnimal}`}
+            href={`/farmer/health/create?farm=${encodedFarm}&animal=${encodedAnimal}`}
             className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-bold text-ink transition-colors hover:bg-[#f8faf9]"
           >
             <HeartPulse className="size-3.5 text-rose-600" aria-hidden="true" />
@@ -278,7 +278,7 @@ export function FarmerAnimalDetailsView({
                 {t("farmer.panel.addFeed")}
               </Link>
               <Link
-                href={`/farmer/health?tab=add-vaccine&farm=${encodedFarm}&animal=${encodedAnimal}`}
+                href={`/farmer/health/create?type=vaccination&farm=${encodedFarm}&animal=${encodedAnimal}`}
                 className="flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-800 hover:bg-blue-100"
               >
                 <Syringe className="size-4" aria-hidden="true" />
@@ -406,7 +406,7 @@ export function FarmerAnimalDetailsView({
                 {t("admin.animal.tab.health")}
               </h2>
               <Link
-                href={`/farmer/health?tab=add-health&farm=${encodedFarm}&animal=${encodedAnimal}`}
+                href={`/farmer/health/create?farm=${encodedFarm}&animal=${encodedAnimal}`}
                 className="text-xs font-bold text-brand-600 hover:underline"
               >
                 + {t("farmer.panel.addHealth")}
@@ -445,7 +445,7 @@ export function FarmerAnimalDetailsView({
                 {t("admin.animal.tab.vaccinations")}
               </h2>
               <Link
-                href={`/farmer/health?tab=add-vaccine&farm=${encodedFarm}&animal=${encodedAnimal}`}
+                href={`/farmer/health/create?type=vaccination&farm=${encodedFarm}&animal=${encodedAnimal}`}
                 className="text-xs font-bold text-brand-600 hover:underline"
               >
                 + {t("farmer.panel.addVaccination")}
