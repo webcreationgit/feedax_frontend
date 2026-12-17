@@ -1,0 +1,272 @@
+@import "tailwindcss";
+
+/*
+ * FEEDAX – MERO KISAN design tokens.
+ * See docs/DESIGN_SYSTEM.md. Never hardcode colours, shadows or radii in
+ * components; extend the token scale here instead.
+ */
+@theme {
+  --font-sans:
+    var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+  --font-sidebar:
+    var(--font-nunito), "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* Brand — FEEDAX royal blue theme (#224D89) */
+  --color-brand-50: #eef4fb;
+  --color-brand-100: #dce7f6;
+  --color-brand-200: #b9cfed;
+  --color-brand-300: #8cb0e0;
+  --color-brand-400: #5a8ad0;
+  --color-brand-500: #3669b8;
+  --color-brand-600: #2a59a1;
+  --color-brand-700: #224d89;
+  --color-brand-800: #1b3e6f;
+  --color-brand-900: #153159;
+  --color-brand-950: #0d1f3a;
+
+  /* Surfaces and text */
+  --color-canvas: #f5f7f8;
+  --color-cream: #f5f7f8;
+  --color-surface: #ffffff;
+  --color-ink: #101828;
+  --color-muted: #667085;
+  --color-subtle: #98a2b3;
+  --color-line: #e4e7ec;
+  --color-line-strong: #d0d5dd;
+
+  /* Feedback */
+  --color-danger-50: #fef3f2;
+  --color-danger-100: #fee4e2;
+  --color-danger-200: #fecdca;
+  --color-danger-500: #f04438;
+  --color-danger-600: #d92d20;
+  --color-danger-700: #b42318;
+
+  --color-warning-50: #fffaeb;
+  --color-warning-100: #fef0c7;
+  --color-warning-200: #fedf89;
+  --color-warning-600: #dc6803;
+  --color-warning-700: #b54708;
+
+  --color-info-50: #eff8ff;
+  --color-info-100: #d1e9ff;
+  --color-info-200: #b2ddff;
+  --color-info-600: #1570ef;
+  --color-info-700: #175cd3;
+
+  /* Elevation — one shadow scale, used by every card and dialog. */
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.04);
+  --shadow-elevated: 0 12px 32px rgba(16, 24, 40, 0.12);
+
+  /* Shape — one radius scale for the whole application. */
+  --radius-card: 0.25rem;
+  --radius-control: 0rem;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  h1,
+  h2,
+  h3 {
+    line-height: 1.25;
+  }
+
+  ::selection {
+    background-color: var(--color-brand-200);
+    color: var(--color-brand-900);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes feedax-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes feedax-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes feedax-hero-pan {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.045);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.hero-pan {
+  animation: feedax-hero-pan 18s ease-in-out infinite;
+}
+
+.float-slow {
+  animation: feedax-float 7s ease-in-out infinite;
+}
+
+.fade-up {
+  animation: feedax-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fade-up-1 {
+  animation: feedax-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+.fade-up-2 {
+  animation: feedax-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+}
+
+.fade-up-3 {
+  animation: feedax-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.24s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Rich text rendered from the website CMS (home sections and card detail pages). */
+.website-rich-text {
+  color: #344054;
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+
+.website-rich-text > * + * {
+  margin-top: 0.85rem;
+}
+
+.website-rich-text h2 {
+  color: #153159;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.website-rich-text h3 {
+  color: #153159;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.website-rich-text h4 {
+  color: #153159;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.website-rich-text a {
+  color: #224d89;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.website-rich-text ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+
+.website-rich-text ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+
+.website-rich-text li + li {
+  margin-top: 0.3rem;
+}
+
+.website-rich-text blockquote {
+  border-left: 3px solid #38a810;
+  background: #f5f7f8;
+  padding: 0.6rem 0.9rem;
+  color: #475467;
+}
+
+.website-rich-text img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+
+.website-rich-text table {
+  width: 100%;
+  border-collapse: collapse;
+  overflow: hidden;
+  font-size: 0.85rem;
+}
+
+.website-rich-text th,
+.website-rich-text td {
+  border: 1px solid #d0d5dd;
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.website-rich-text th {
+  background: #eef4fb;
+  color: #153159;
+  font-weight: 700;
+}
+
+.website-rich-text hr {
+  border-color: #e4e7ec;
+}
+
+.website-rich-text-invert {
+  color: #ffffff;
+}
+
+.website-rich-text-invert h2,
+.website-rich-text-invert h3,
+.website-rich-text-invert h4,
+.website-rich-text-invert a {
+  color: #ffffff;
+}
+
+/* Tiptap editor placeholder */
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: #98a2b3;
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
