@@ -24,6 +24,14 @@ type FieldName = "mobile" | "password" | "code";
 type FieldErrors = Partial<Record<FieldName, TranslationKey>>;
 
 const OTP_PATTERN = /^[0-9]{6}$/;
+const OTP_EXPIRY_SECONDS = 300;
+
+function formatCountdown(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+
+  return `${minutes}:${String(remainder).padStart(2, "0")}`;
+}
 
 interface LoginCountryOption {
   code: string;
@@ -149,6 +157,7 @@ export function LoginForm({ nextPath, expired }: LoginFormProps) {
   const [code, setCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [expiresIn, setExpiresIn] = useState(0);
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [pending, setPending] = useState(false);
@@ -190,6 +199,17 @@ export function LoginForm({ nextPath, expired }: LoginFormProps) {
 
     return () => window.clearTimeout(timer);
   }, [cooldown]);
+
+  useEffect(() => {
+    if (expiresIn <= 0) return;
+
+    const timer = window.setTimeout(
+      () => setExpiresIn((value) => Math.max(0, value - 1)),
+      1_000,
+    );
+
+    return () => window.clearTimeout(timer);
+  }, [expiresIn]);
 
   const errorText = (key: TranslationKey | undefined) => (key ? t(key) : undefined);
 
@@ -245,6 +265,7 @@ export function LoginForm({ nextPath, expired }: LoginFormProps) {
     setOtpSent(true);
     setCode("");
     setCooldown(60);
+    setExpiresIn(OTP_EXPIRY_SECONDS);
     setSuccessMessage("auth.otp.sent");
   }
 
@@ -342,6 +363,7 @@ export function LoginForm({ nextPath, expired }: LoginFormProps) {
     setRecoveryMode(false);
     setOtpSent(false);
     setCooldown(0);
+    setExpiresIn(0);
     setPassword("");
     clearMessages();
   }
@@ -454,6 +476,15 @@ export function LoginForm({ nextPath, expired }: LoginFormProps) {
                     required
                   />
                 </FormField>
+              )}
+              {otpSent && (
+                <p
+                  className={`text-xs font-medium ${expiresIn > 0 ? "text-muted" : "text-rose-600"}`}
+                >
+                  {expiresIn > 0
+                    ? `${t("auth.otp.expiresIn")} ${formatCountdown(expiresIn)}`
+                    : t("auth.otp.expired")}
+                </p>
               )}
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="submit" loading={pending} disabled={!otpSent && cooldown > 0} className="h-11 flex-1">

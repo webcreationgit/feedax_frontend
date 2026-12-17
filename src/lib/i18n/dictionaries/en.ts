@@ -532,6 +532,8 @@ export const en: Dictionary = {
   "auth.otp.verify": "Verify and sign in",
   "auth.otp.resend": "Resend code",
   "auth.otp.resendIn": "Resend available in:",
+  "auth.otp.expiresIn": "Code expires in",
+  "auth.otp.expired": "The code has expired. Send a new code.",
   "auth.otp.changeNumber": "Use a different number",
   "auth.2fa.title": "Two-factor verification",
   "auth.2fa.description":
@@ -1208,6 +1210,8 @@ export const en: Dictionary = {
   "register.code.send": "Send code",
   "register.code.resend": "Resend code",
   "register.code.sent": "A verification code has been sent to your mobile.",
+  "register.code.expiresIn": "Code expires in",
+  "register.code.expired": "The code has expired. Send a new code.",
   "register.password": "Password (optional)",
   "register.passwordRequired": "Password",
   "register.password.help": "Set a password to sign in without a code.",

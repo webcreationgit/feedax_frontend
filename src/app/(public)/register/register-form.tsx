@@ -24,6 +24,14 @@ import { cn } from "@/utils/cn";
 import type { RegionOption } from "@/features/registration/types";
 
 const OTP_PATTERN = /^[0-9]{6}$/;
+const OTP_EXPIRY_SECONDS = 300;
+
+function formatCountdown(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+
+  return `${minutes}:${String(remainder).padStart(2, "0")}`;
+}
 const FULL_STEPS = [
   "register.step.personal",
   "register.step.address",
@@ -150,6 +158,7 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
   const [codeSent, setCodeSent] = useState(false);
   const [sendingCode, setSendingCode] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [expiresIn, setExpiresIn] = useState(0);
 
   const [provinces, setProvinces] = useState<RegionOption[]>([]);
   const [districts, setDistricts] = useState<RegionOption[]>([]);
@@ -181,6 +190,14 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
 
     return () => window.clearTimeout(timer);
   }, [cooldown]);
+
+  useEffect(() => {
+    if (expiresIn <= 0) return;
+
+    const timer = window.setTimeout(() => setExpiresIn((value) => Math.max(0, value - 1)), 1000);
+
+    return () => window.clearTimeout(timer);
+  }, [expiresIn]);
 
   const update = useCallback(<K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -235,6 +252,7 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
       });
       setCodeSent(true);
       setCooldown(60);
+      setExpiresIn(OTP_EXPIRY_SECONDS);
       setFormError(null);
     } catch (error) {
       setFormError(
@@ -685,6 +703,19 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
                 <p className="rounded-control bg-brand-50 px-3 py-2 text-xs text-brand-900">
                   {codeSent ? t("register.code.sent") : t("register.mobile.help")}
                 </p>
+
+                {codeSent && (
+                  <p
+                    className={cn(
+                      "text-xs font-medium",
+                      expiresIn > 0 ? "text-muted" : "text-rose-600",
+                    )}
+                  >
+                    {expiresIn > 0
+                      ? `${t("register.code.expiresIn")} ${formatCountdown(expiresIn)}`
+                      : t("register.code.expired")}
+                  </p>
+                )}
 
                 <FormField
                   label={t("register.code")}
