@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
-import { loadAdminList, queryString } from "@/features/admin/data";
-import type { AdminNotificationItem } from "@/features/admin/notifications-center/types";
+import { loadNotificationsList } from "@/features/admin/notifications-center/data";
 import { type AdminSearchParams, readPage, readParam } from "@/features/admin/params";
 import { FarmerNotificationsView } from "@/features/farmer/farmer-notifications-view";
 import { requireRole } from "@/lib/auth/session";
@@ -23,16 +22,12 @@ export default async function FarmerNotificationsPage({
   const params = await searchParams;
   const page = readPage(params.page);
   const unreadOnly = readParam(params.unread, 1) === "1";
-  const query = queryString({
-    page,
-    per_page: 20,
-    unread: unreadOnly ? 1 : undefined,
-  });
-  const result = await loadAdminList<AdminNotificationItem>(`/notifications?${query}`);
+  const result = await loadNotificationsList(page, unreadOnly);
 
   return (
     <FarmerNotificationsView
       result={result}
+      page={page}
       query={unreadOnly ? { unread: "1" } : {}}
       unreadOnly={unreadOnly}
     />

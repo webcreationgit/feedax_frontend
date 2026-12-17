@@ -24,7 +24,7 @@ async function requireApprovedFarmer() {
   if (user.roles.length === 1 && user.roles[0] === "farmer") {
     const status = await loadRegistrationStatus();
 
-    if (status !== null && status.status !== "active") {
+    if (status !== null && (status.status !== "active" || status.manual_mobile_verification_pending)) {
       redirect("/register/status");
     }
   }

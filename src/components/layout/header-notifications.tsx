@@ -5,28 +5,50 @@ import { use } from "react";
 
 import { DropdownMenu, type DropdownMenuEntry } from "@/components/ui/dropdown-menu";
 import type { HeaderNotificationSummary } from "@/features/admin/notifications";
+import { useNotificationsList } from "@/features/admin/notifications-center/use-notifications-query";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatDateTime, formatNumber } from "@/lib/i18n/format";
 
 interface HeaderNotificationsProps {
   summary: HeaderNotificationSummary;
+  inboxHref?: string;
 }
 
 export function StreamingHeaderNotifications({
   summary,
+  inboxHref,
 }: {
   summary: Promise<HeaderNotificationSummary>;
+  inboxHref?: string;
 }) {
-  return <HeaderNotifications summary={use(summary)} />;
+  const initial = use(summary);
+  const { data } = useNotificationsList({ page: 1 });
+  const latest: HeaderNotificationSummary = data?.status === "ok"
+    ? {
+        available: true,
+        unread: data.unreadCount ?? initial.unread,
+        items: data.rows.slice(0, 5).map((row) => ({
+          id: row.id,
+          title: row.title ?? "",
+          message: row.message ?? "",
+          createdAt: row.created_at,
+          readAt: row.read_at,
+        })),
+      }
+    : data
+      ? { available: false, unread: 0, items: [] }
+      : initial;
+
+  return <HeaderNotifications summary={latest} inboxHref={inboxHref} />;
 }
 
-/** Read-only notification preview. Full notification management is a later module. */
-export function HeaderNotifications({ summary }: HeaderNotificationsProps) {
+export function HeaderNotifications({ summary, inboxHref }: HeaderNotificationsProps) {
   const { locale, t } = useTranslation();
 
   const entries: DropdownMenuEntry[] = summary.available
     ? summary.items.length > 0
       ? summary.items.map((notification) => ({
+          id: notification.id,
           label: notification.title || t("header.notifications"),
           description: [
             notification.message,
@@ -47,6 +69,10 @@ export function HeaderNotifications({ summary }: HeaderNotificationsProps) {
         }))
       : [{ label: t("header.noNotifications"), disabled: true }]
     : [{ label: t("header.notificationsUnavailable"), disabled: true }];
+
+  if (inboxHref) {
+    entries.push({ separator: true }, { id: "notifications-inbox", label: t("header.viewAllNotifications"), href: inboxHref });
+  }
 
   const unreadLabel =
     summary.unread > 0

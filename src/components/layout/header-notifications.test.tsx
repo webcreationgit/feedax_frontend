@@ -1,12 +1,16 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Suspense } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { HeaderNotificationSummary } from "@/features/admin/notifications";
 import { LanguageContext } from "@/lib/i18n/context";
 import { en } from "@/lib/i18n/dictionaries/en";
 
 import { HeaderNotifications, StreamingHeaderNotifications } from "./header-notifications";
+
+vi.mock("@/features/admin/notifications-center/use-notifications-query", () => ({
+  useNotificationsList: () => ({ data: undefined }),
+}));
 
 const language = {
   locale: "en" as const,

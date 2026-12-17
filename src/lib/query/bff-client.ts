@@ -19,7 +19,7 @@ export class BffError extends Error {
  * never exposed to the browser. Responses are never cached: every query
  * decides its own freshness through TanStack `staleTime`.
  */
-export async function fetchBff<T>(path: string): Promise<T> {
+export async function fetchBff<T>(path: string, signal?: AbortSignal): Promise<T> {
   let response: Response;
 
   try {
@@ -28,7 +28,9 @@ export async function fetchBff<T>(path: string): Promise<T> {
       credentials: "same-origin",
       cache: "no-store",
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
+        : AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch {
     throw new BffError("The service is unreachable. Check your connection.", 0);

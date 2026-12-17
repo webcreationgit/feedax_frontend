@@ -115,8 +115,16 @@ function authErrorResponse(error: unknown): NextResponse {
       });
     case 403:
       return jsonError("This account cannot sign in.", 403, {
-        errors: { account: ["inactive_or_unverified"] },
+        errors: {
+          account: [error.message === "Your mobile number is awaiting manual verification by FEEDAX."
+            ? "manual_verification_pending"
+            : error.message === "This mobile number is not verified."
+              ? "mobile_unverified"
+              : "inactive_or_unverified"],
+        },
       });
+    case 409:
+      return jsonError(error.message, 409);
     case 503:
       return jsonError("The verification code could not be sent.", 503, {
         errors: { delivery: ["failed"] },
@@ -180,6 +188,12 @@ export async function registerHandler(request: NextRequest): Promise<NextRespons
     return jsonError("Name, mobile and address are required.", 422);
   }
 
+  if (body.terms_accepted !== true) {
+    return jsonError("You must accept the privacy policy and terms to register.", 422, {
+      errors: { terms_accepted: ["accepted"] },
+    });
+  }
+
   try {
     const { data } = await callLaravel<LaravelAuthData>("/auth/register", {
       method: "POST",
@@ -190,7 +204,7 @@ export async function registerHandler(request: NextRequest): Promise<NextRespons
         ...(code ? { code } : {}),
         ...(password ? { password, password_confirmation: password } : {}),
         preferred_language: preferredLanguage,
-        terms_accepted: true,
+        terms_accepted: body.terms_accepted,
         address,
         device_name: AUTH_DEVICE_NAME,
       },
@@ -211,6 +225,7 @@ export async function otpRequestHandler(request: NextRequest): Promise<NextRespo
 
   const mobile = readTrimmedString(body.mobile, 16);
   const purpose = body.purpose === "register" ? "register" : "login";
+  const password = purpose === "login" ? readString(body.password, 255) : null;
 
   if (!mobile) {
     return jsonError("A mobile number is required.", 422, {
@@ -221,7 +236,7 @@ export async function otpRequestHandler(request: NextRequest): Promise<NextRespo
   try {
     await callLaravel("/auth/otp/request", {
       method: "POST",
-      body: { mobile, purpose: purpose === "register" ? "register" : "login" },
+      body: { mobile, purpose, ...(password ? { password } : {}) },
     });
 
     return NextResponse.json({ status: "sent" }, { headers: NO_STORE_HEADERS });
@@ -239,6 +254,7 @@ export async function otpVerifyHandler(request: NextRequest): Promise<NextRespon
 
   const mobile = readTrimmedString(body.mobile, 16);
   const code = readTrimmedString(body.code, 6);
+  const password = readString(body.password, 255);
 
   if (!mobile || !code) {
     return jsonError("Mobile and code are required.", 422, {
@@ -252,7 +268,7 @@ export async function otpVerifyHandler(request: NextRequest): Promise<NextRespon
   try {
     const { data } = await callLaravel<LaravelAuthData>("/auth/otp/verify", {
       method: "POST",
-      body: { mobile, code, device_name: AUTH_DEVICE_NAME },
+      body: { mobile, code, ...(password ? { password } : {}), device_name: AUTH_DEVICE_NAME },
     });
 
     return buildAuthResponse(data, body.next);

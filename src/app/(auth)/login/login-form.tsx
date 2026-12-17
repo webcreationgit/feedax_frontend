@@ -12,7 +12,6 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Select } from "@/components/ui/select";
-import { TabStrip } from "@/components/ui/tabs";
 import { useTranslation } from "@/hooks/use-translation";
 import { AuthClientError, postAuth } from "@/lib/auth/client";
 import type { AuthResponse } from "@/lib/auth/types";
@@ -20,8 +19,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { resetBrowserQueryClient } from "@/lib/query/query-client";
 import { CountryFlag } from "@/components/common/country-flag";
 
-type LoginMode = "password" | "otp";
-type LoginStep = "credentials" | "twoFactor";
+type LoginStep = "credentials" | "mobileOtp" | "twoFactor";
 type FieldName = "mobile" | "password" | "code";
 type FieldErrors = Partial<Record<FieldName, TranslationKey>>;
 
@@ -86,7 +84,6 @@ function normalizeLoginMobile(raw: string, country: LoginCountryOption | null): 
 interface LoginFormProps {
   nextPath: string | null;
   expired: boolean;
-  otpEnabled?: boolean;
 }
 
 interface ErrorView {
@@ -103,7 +100,11 @@ function mapAuthError(
   }
 
   if (error.errors?.request) return { form: "auth.error.csrf" };
+  if (error.errors?.account?.includes("manual_verification_pending")) {
+    return { form: "verify.manualMobilePending" };
+  }
   if (error.errors?.account) return { form: "auth.error.inactive" };
+  if (error.errors?.delivery) return { form: "auth.error.otpDelivery" };
 
   if (error.status === 429) return { form: "auth.error.rateLimited" };
   if (error.status === 0 || error.status >= 500) {
@@ -135,14 +136,13 @@ function mapAuthError(
   return { form: "auth.error.generic" };
 }
 
-export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormProps) {
+export function LoginForm({ nextPath, expired }: LoginFormProps) {
   const { t, locale } = useTranslation();
   const isNe = locale === "ne";
   const router = useRouter();
 
   const [countries, setCountries] = useState<LoginCountryOption[]>(FALLBACK_LOGIN_COUNTRIES);
   const [countryCode, setCountryCode] = useState("NP");
-  const [mode, setMode] = useState<LoginMode>("password");
   const [step, setStep] = useState<LoginStep>("credentials");
   const [mobile, setMobile] = useState("");
   const [password, setPassword] = useState("");
@@ -240,7 +240,7 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
   async function requestOtp(normalizedMobile: string) {
     if (cooldown > 0) return;
 
-    await postAuth("/api/auth/otp/request", { mobile: normalizedMobile });
+    await postAuth("/api/auth/otp/request", { mobile: normalizedMobile, password });
 
     setOtpSent(true);
     setCode("");
@@ -252,6 +252,7 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
     const result = await postAuth<AuthResponse>("/api/auth/otp/verify", {
       mobile: normalizedMobile,
       code: code.trim(),
+      password,
       next: nextPath,
     });
 
@@ -289,14 +290,13 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
       return;
     }
 
-    if (step === "credentials" && mode === "password" && !password) {
+    if (step === "credentials" && !password) {
       setFieldErrors({ password: "auth.error.passwordRequired" });
       return;
     }
 
     if (
-      step === "credentials" &&
-      mode === "otp" &&
+      step === "mobileOtp" &&
       otpSent &&
       !OTP_PATTERN.test(code.trim())
     ) {
@@ -316,7 +316,7 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
     try {
       if (step === "twoFactor") {
         await submitTwoFactor();
-      } else if (mode === "password" && normalizedMobile) {
+      } else if (step === "credentials" && normalizedMobile) {
         await submitPassword(normalizedMobile);
       } else if (!otpSent && normalizedMobile) {
         await requestOtp(normalizedMobile);
@@ -324,35 +324,15 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
         await submitOtp(normalizedMobile);
       }
     } catch (error) {
-      applyError(
-        error,
-        step === "twoFactor" ? "twoFactor" : mode === "password" ? "password" : "otp",
-      );
+      if (step === "credentials" && error instanceof AuthClientError &&
+        error.errors?.account?.includes("mobile_unverified")) {
+        setStep("mobileOtp");
+      } else {
+        applyError(error, step === "twoFactor" ? "twoFactor" : step === "credentials" ? "password" : "otp");
+      }
     } finally {
       setPending(false);
     }
-  }
-
-  function switchMode(nextMode: LoginMode) {
-    if (pending) return;
-
-    setMode(nextMode);
-    setStep("credentials");
-    setChallengeToken(null);
-    setCode("");
-    setOtpSent(false);
-    setCooldown(0);
-    setRecoveryMode(false);
-    clearMessages();
-  }
-
-  function changeNumber() {
-    setOtpSent(false);
-    setCode("");
-    setCooldown(0);
-    setSuccessMessage(null);
-    setFormError(null);
-    setFieldErrors({});
   }
 
   function backToCredentials() {
@@ -360,17 +340,20 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
     setChallengeToken(null);
     setCode("");
     setRecoveryMode(false);
+    setOtpSent(false);
+    setCooldown(0);
+    setPassword("");
     clearMessages();
   }
 
   const isTwoFactor = step === "twoFactor";
-  const effectiveMode: LoginMode = otpEnabled ? mode : "password";
-  const title = isTwoFactor ? t("auth.2fa.title") : t("auth.title");
+  const isMobileVerification = step === "mobileOtp";
+  const title = isTwoFactor
+    ? t("auth.2fa.title")
+    : isMobileVerification ? t("auth.mobileVerification.title") : t("auth.title");
   const description = isTwoFactor
     ? t("auth.2fa.description")
-    : otpEnabled
-      ? t("auth.description")
-      : t("auth.descriptionNoOtp");
+    : isMobileVerification ? t("auth.mobileVerification.description") : t("auth.descriptionNoOtp");
 
   return (
     <div className="w-full max-w-5xl overflow-hidden rounded-3xl border border-line bg-surface shadow-sm lg:grid lg:grid-cols-[1fr_1.05fr]">
@@ -389,21 +372,6 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
           <Alert tone="warning" className="mt-4">
             {t("auth.session.expired")}
           </Alert>
-        )}
-
-        {!isTwoFactor && otpEnabled && (
-          <TabStrip
-            ariaLabel={t("auth.mode.label")}
-            className="mt-5"
-            items={
-              [
-                { id: "password", label: t("auth.mode.password") },
-                { id: "otp", label: t("auth.mode.otp") },
-              ] as const
-            }
-            value={effectiveMode}
-            onChange={switchMode}
-          />
         )}
 
         <form className="mt-6 space-y-4" method="post" onSubmit={handleSubmit} noValidate>
@@ -462,6 +430,59 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
                 </button>
               </div>
             </>
+          ) : isMobileVerification ? (
+            <>
+              {otpSent && (
+                <FormField
+                  label={t("auth.otp.codeLabel")}
+                  htmlFor="login-otp-code"
+                  hint={t("auth.otp.codeHint")}
+                  error={errorText(fieldErrors.code)}
+                  required
+                >
+                  <Input
+                    id="login-otp-code"
+                    name="code"
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    maxLength={6}
+                    dir="ltr"
+                    disabled={pending}
+                    invalid={Boolean(fieldErrors.code)}
+                    required
+                  />
+                </FormField>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="submit" loading={pending} disabled={!otpSent && cooldown > 0} className="h-11 flex-1">
+                  {otpSent ? t("auth.otp.verify") : t("auth.otp.send")}
+                </Button>
+                {otpSent && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={pending || cooldown > 0}
+                    onClick={() => {
+                      const normalized = normalizeLoginMobile(mobile, selectedCountry);
+                      if (!normalized) return;
+                      clearMessages();
+                      setPending(true);
+                      requestOtp(normalized)
+                        .catch((error) => applyError(error, "otp"))
+                        .finally(() => setPending(false));
+                    }}
+                  >
+                    {cooldown > 0 ? `${t("auth.otp.resendIn")} ${cooldown}s` : t("auth.otp.resend")}
+                  </Button>
+                )}
+              </div>
+              <button type="button" disabled={pending} onClick={backToCredentials} className="text-xs font-semibold text-brand-700 hover:underline">
+                {t("auth.2fa.back")}
+              </button>
+            </>
           ) : (
             <>
               {countries.length > 1 && (
@@ -472,7 +493,7 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
                   <Select
                     id="login-country"
                     value={selectedCountry?.code ?? "NP"}
-                    disabled={pending || (effectiveMode === "otp" && otpSent)}
+                    disabled={pending}
                     onChange={(event) => {
                       setCountryCode(event.target.value);
                       setFieldErrors({});
@@ -522,14 +543,13 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
                     inputMode="tel"
                     dir="ltr"
                     placeholder={selectedCountry?.code === "IN" ? "9876543210" : t("auth.mobile.placeholder")}
-                    disabled={pending || (effectiveMode === "otp" && otpSent)}
+                    disabled={pending}
                     invalid={Boolean(fieldErrors.mobile)}
                     required
                   />
                 </div>
               </FormField>
 
-              {effectiveMode === "password" ? (
                 <FormField
                   label={t("auth.password.label")}
                   htmlFor="login-password"
@@ -549,76 +569,9 @@ export function LoginForm({ nextPath, expired, otpEnabled = false }: LoginFormPr
                     required
                   />
                 </FormField>
-              ) : otpSent ? (
-                <FormField
-                  label={t("auth.otp.codeLabel")}
-                  htmlFor="login-otp-code"
-                  hint={t("auth.otp.codeHint")}
-                  error={errorText(fieldErrors.code)}
-                  required
-                >
-                  <Input
-                    id="login-otp-code"
-                    name="code"
-                    value={code}
-                    onChange={(event) => setCode(event.target.value)}
-                    autoComplete="one-time-code"
-                    inputMode="numeric"
-                    maxLength={6}
-                    dir="ltr"
-                    disabled={pending}
-                    invalid={Boolean(fieldErrors.code)}
-                    required
-                  />
-                </FormField>
-              ) : null}
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Button type="submit" loading={pending} className="h-11 flex-1 text-sm font-semibold">
-                  {effectiveMode === "password"
-                    ? t("auth.password.submit")
-                    : otpSent
-                      ? t("auth.otp.verify")
-                      : t("auth.otp.send")}
-                </Button>
-
-                {effectiveMode === "otp" && otpSent && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={pending || cooldown > 0}
-                    onClick={() => {
-                      const normalized = normalizeLoginMobile(mobile, selectedCountry);
-                      if (!normalized) {
-                        setFieldErrors({ mobile: "auth.error.mobileInvalid" });
-                        return;
-                      }
-                      clearMessages();
-                      setPending(true);
-
-                      requestOtp(normalized)
-                        .catch((error) => applyError(error, "otp"))
-                        .finally(() => setPending(false));
-                    }}
-                  >
-                    {cooldown > 0
-                      ? `${t("auth.otp.resendIn")} ${cooldown}s`
-                      : t("auth.otp.resend")}
-                  </Button>
-                )}
-              </div>
-
-              {effectiveMode === "otp" && otpSent && (
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={changeNumber}
-                  className="text-xs font-semibold text-brand-700 hover:underline disabled:opacity-50"
-                >
-                  {t("auth.otp.changeNumber")}
-                </button>
-              )}
+              <Button type="submit" loading={pending} className="h-11 w-full text-sm font-semibold">
+                {t("auth.password.submit")}
+              </Button>
             </>
           )}
         </form>

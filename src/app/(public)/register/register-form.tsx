@@ -148,6 +148,7 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
+  const [sendingCode, setSendingCode] = useState(false);
   const [cooldown, setCooldown] = useState(0);
 
   const [provinces, setProvinces] = useState<RegionOption[]>([]);
@@ -224,8 +225,9 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
   );
 
   const sendCode = useCallback(async () => {
-    if (cooldown > 0 || !normalizedMobile) return;
+    if (sendingCode || cooldown > 0 || !normalizedMobile) return;
 
+    setSendingCode(true);
     try {
       await postAuth("/api/auth/otp/request", {
         mobile: normalizedMobile,
@@ -236,12 +238,16 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
       setFormError(null);
     } catch (error) {
       setFormError(
-        error instanceof AuthClientError && error.status === 429
-          ? "auth.error.rateLimited"
+        error instanceof AuthClientError
+          ? error.status === 429
+            ? "auth.error.rateLimited"
+            : error.message
           : "register.error.generic",
       );
+    } finally {
+      setSendingCode(false);
     }
-  }, [cooldown, normalizedMobile]);
+  }, [cooldown, normalizedMobile, sendingCode]);
 
   function translateFieldError(value: string | undefined): string | undefined {
     if (!value) return undefined;
@@ -256,9 +262,7 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
     if (current === 0) {
       if (form.name.trim().length < 2) next.name = "register.error.name";
       if (!normalizedMobile) next.mobile = "register.error.mobile";
-      if (!requireOtp && form.password.length < 8) {
-        next.password = "register.error.passwordLength";
-      } else if (form.password.length > 0 && form.password.length < 8) {
+      if (form.password.length < 8) {
         next.password = "register.error.passwordLength";
       }
     }
@@ -310,7 +314,8 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
         country_code: selectedCountry?.code,
         mobile: normalizedMobile,
         ...(requireOtp ? { code: form.code.trim() } : {}),
-        ...(form.password ? { password: form.password } : {}),
+        password: form.password,
+        terms_accepted: form.consent,
         preferred_language: locale,
         address: isNepal
           ? {
@@ -347,6 +352,9 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
           setStep(0);
         } else if (codeError && requireOtp) {
           setErrors({ code: "register.error.code" });
+        } else if (error.errors?.terms_accepted) {
+          setErrors({ address: "register.error.consent" });
+          setStep(1);
         } else if (error.errors?.["address.district_id"] || error.errors?.address) {
           setErrors({ address: "register.error.address" });
           setStep(1);
@@ -486,11 +494,11 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
                 </FormField>
 
                 <FormField
-                  label={requireOtp ? t("register.password") : t("register.passwordRequired")}
+                  label={t("register.passwordRequired")}
                   htmlFor="reg-password"
-                  hint={requireOtp ? t("register.password.help") : t("register.passwordRequired.help")}
+                  hint={t("register.passwordRequired.help")}
                   error={translateFieldError(errors.password)}
-                  required={!requireOtp}
+                  required
                 >
                   <PasswordInput
                     id="reg-password"
@@ -500,8 +508,9 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
                     showLabel={t("auth.password.show")}
                     hideLabel={t("auth.password.hide")}
                     minLength={8}
+                    maxLength={72}
                     invalid={Boolean(errors.password)}
-                    required={!requireOtp}
+                    required
                   />
                 </FormField>
               </>
@@ -701,6 +710,7 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
                   variant="secondary"
                   size="sm"
                   onClick={() => void sendCode()}
+                  loading={sendingCode}
                   disabled={cooldown > 0}
                 >
                   {cooldown > 0

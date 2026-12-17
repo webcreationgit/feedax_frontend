@@ -44,9 +44,9 @@ export function VerificationTable({
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
-  function apply(farmerCode: string, next: "active" | "closed" | "suspended", reason: string | null) {
+  function apply(farmerCode: string, next: "active" | "closed" | "suspended", reason: string | null, confirmMobileVerified = false) {
     startTransition(async () => {
-      const result = await setFarmerVerificationAction(farmerCode, next, reason);
+      const result = await setFarmerVerificationAction(farmerCode, next, reason, confirmMobileVerified);
       setFeedback({
         ok: result.success,
         text: result.success ? t("verify.saved") : result.message,
@@ -78,7 +78,16 @@ export function VerificationTable({
     {
       key: "mobile",
       header: t("register.mobile"),
-      cell: (row) => <span className="font-mono text-xs">{row.mobile}</span>,
+      cell: (row) => (
+        <div>
+          <span className="font-mono text-xs">{row.mobile}</span>
+          {row.primary_user?.mobile_verified !== undefined && (
+            <p className="text-xs text-muted">
+              {t(row.primary_user.mobile_verified ? "verify.mobileVerified" : "verify.mobileUnverified")}
+            </p>
+          )}
+        </div>
+      ),
     },
     {
       key: "address",
@@ -121,19 +130,26 @@ export function VerificationTable({
       header: t("verify.actions"),
       cell: (row) => {
         const open = expanded === row.farmer_code;
+        const needsManualVerification =
+          row.registration_source === "self" && row.primary_user?.mobile_verified === false;
 
         return (
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              {row.membership_status !== "active" && (
+              {(row.membership_status !== "active" || needsManualVerification) && (
                 <Button
                   type="button"
                   size="sm"
                   disabled={pending}
-                  onClick={() => apply(row.farmer_code, "active", null)}
+                  onClick={() => {
+                    if (needsManualVerification && !window.confirm(t("verify.confirmMobile"))) return;
+                    apply(row.farmer_code, "active", null, needsManualVerification);
+                  }}
                 >
                   <Check className="mr-1 size-3.5" />
-                  {t("verify.approve")}
+                  {needsManualVerification
+                    ? t(row.membership_status === "active" ? "verify.verifyMobile" : "verify.verifyMobileAndApprove")
+                    : t("verify.approve")}
                 </Button>
               )}
 

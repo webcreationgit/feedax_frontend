@@ -605,9 +605,12 @@ export function SystemSettingsView({
                   name="farmer_require_mobile_verification"
                   label={
                     isNe
-                      ? `मोबाइल OTP प्रमाणीकरण सक्षम गर्नुहोस् (${settings.farmer_require_mobile_verification ? "सक्षम" : "निष्क्रिय"})`
-                      : `Enable Mobile OTP Verification (${settings.farmer_require_mobile_verification ? "Enabled" : "Disabled"})`
+                      ? "किसान दर्ताका लागि SMS कोड अनिवार्य गर्नुहोस्"
+                      : "Require an SMS code for farmer registration"
                   }
+                  hint={isNe
+                    ? "यो बन्द हुँदा, खाता स्वीकृत गर्नुअघि अधिकृत कर्मचारीले मोबाइल नम्बर पुष्टि गर्नुपर्छ।"
+                    : "When off, an authorized reviewer must confirm the farmer’s mobile number before approval."}
                   defaultChecked={settings.farmer_require_mobile_verification}
                 />
                 <CheckboxRow

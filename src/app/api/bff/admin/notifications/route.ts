@@ -6,11 +6,10 @@ import { NO_STORE_HEADERS } from "@/lib/auth/bff";
 import { getSessionToken } from "@/lib/auth/session";
 
 /**
- * Read-only BFF proxy for the admin notification inbox.
+ * Read-only BFF proxy for the signed-in user's personal notification inbox.
  *
  * The browser calls this same-origin route with its HttpOnly session cookie;
- * the token never leaves the server. Laravel authorizes every request, so a
- * signed-in non-admin simply receives the `forbidden` envelope.
+ * the token never leaves the server. Laravel scopes the inbox to that user.
  */
 export async function GET(request: NextRequest) {
   const token = await getSessionToken();
@@ -23,7 +22,7 @@ export async function GET(request: NextRequest) {
   }
 
   const page = readPage(request.nextUrl.searchParams.get("page"));
-  const result = await loadNotificationsList(page);
+  const result = await loadNotificationsList(page, request.nextUrl.searchParams.get("unread") === "1");
 
   return NextResponse.json(result, { headers: NO_STORE_HEADERS });
 }

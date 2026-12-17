@@ -49,6 +49,7 @@ export default async function AdminNotificationSettingsPage({
     <NotificationSettingsView
       initialData={bootstrap.data}
       initialTab={readParam(params.tab)}
+      canManageRegistration={hasAdminPermission(user.roles, user.permissions, ["role.manage", "user.manage"])}
       farmReports={reportsPage.rows}
       farmReportSummary={reportMeta.summary ?? null}
     />

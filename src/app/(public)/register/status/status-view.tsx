@@ -58,7 +58,10 @@ export function RegistrationStatusView({ status }: { status: RegistrationStatus 
     );
   }
 
-  const meta = STATUS_META[status.status];
+  const needsManualVerification = status.manual_mobile_verification_pending &&
+    (status.status === "active" || status.status === "pending");
+  const showStatus = needsManualVerification ? "pending" : status.status;
+  const meta = STATUS_META[showStatus];
   const { Icon } = meta;
 
   return (
@@ -76,9 +79,11 @@ export function RegistrationStatusView({ status }: { status: RegistrationStatus 
           <p className="mt-1 text-sm font-semibold text-ink">{t(meta.key)}</p>
 
           <p className="mt-2 max-w-md text-xs leading-relaxed text-muted sm:text-sm">
-            {status.status === "active"
+            {needsManualVerification
+              ? t("verify.manualMobilePending")
+              : showStatus === "active"
               ? t("public.status.approvedText")
-              : status.status === "pending"
+              : showStatus === "pending"
                 ? t("public.status.pendingText")
                 : t("public.status.rejectedText")}
           </p>
@@ -139,7 +144,7 @@ export function RegistrationStatusView({ status }: { status: RegistrationStatus 
         )}
 
         <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
-          {status.status === "active" ? (
+          {showStatus === "active" ? (
             <Link href="/farmer" className={buttonStyles({ className: "w-full sm:w-auto" })}>
               {t("public.status.openPanel")}
             </Link>

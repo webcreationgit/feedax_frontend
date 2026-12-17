@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell, CheckCheck } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTransition } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { useToast } from "@/components/ui/toast";
 import {
   AdminFilterField,
   AdminFilters,
@@ -17,9 +18,11 @@ import {
   adminSelectClassName,
 } from "@/features/admin/admin-ui";
 import type { AdminNotificationItem } from "@/features/admin/notifications-center/types";
-import type { AdminListResult } from "@/features/admin/types";
+import { useNotificationsList } from "@/features/admin/notifications-center/use-notifications-query";
+import type { AdminActionResult, AdminListResult } from "@/features/admin/types";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatDateTime, formatNumber } from "@/lib/i18n/format";
+import { queryKeys } from "@/lib/query/query-keys";
 
 import {
   markAllFarmerNotificationsReadAction,
@@ -27,22 +30,33 @@ import {
 } from "./notification-actions";
 
 export function FarmerNotificationsView({
-  result,
+  result: initialResult,
+  page,
   query,
   unreadOnly,
 }: {
   result: AdminListResult<AdminNotificationItem>;
+  page: number;
   query: Record<string, string>;
   unreadOnly: boolean;
 }) {
   const { t, locale } = useTranslation();
-  const router = useRouter();
+  const queryClient = useQueryClient();
+  const toast = useToast();
   const [isPending, startTransition] = useTransition();
+  const { data: result = initialResult } = useNotificationsList(
+    unreadOnly ? { page, unreadOnly: true } : { page },
+    initialResult,
+  );
 
-  const runAction = (action: () => Promise<unknown>) => {
+  const runAction = (action: () => Promise<AdminActionResult>) => {
     startTransition(async () => {
-      await action();
-      router.refresh();
+      const outcome = await action();
+      if (outcome.success) {
+        await queryClient.invalidateQueries({ queryKey: queryKeys.admin.notificationsRoot });
+      } else {
+        toast.error(outcome.message);
+      }
     });
   };
 

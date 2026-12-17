@@ -40,6 +40,7 @@ import {
   retryFarmSmsReportAction,
 } from "@/features/admin/feedback/actions";
 import type { FarmSmsReportRow } from "@/features/admin/feedback/sms-reports-view";
+import { updateSystemSettingsAction } from "@/features/admin/settings/actions";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatDateTime } from "@/lib/i18n/format";
 
@@ -155,11 +156,13 @@ interface ScheduleFormDraft {
 export function NotificationSettingsView({
   initialData,
   initialTab = "",
+  canManageRegistration = false,
   farmReports = [],
   farmReportSummary = null,
 }: {
   initialData: NotificationSettingsBootstrap;
   initialTab?: string;
+  canManageRegistration?: boolean;
   farmReports?: FarmSmsReportRow[];
   farmReportSummary?: { total: number; sent: number; failed: number } | null;
 }) {
@@ -232,6 +235,31 @@ export function NotificationSettingsView({
       editEmail({ ...emailDraft(result.data.platforms.email), recipient: emailForm.recipient });
     }
     toast.success(result.message);
+  }
+
+  async function saveRegistrationSms(enabled: boolean) {
+    setPlatformBusy("registration_sms");
+    try {
+      const formData = new FormData();
+      formData.set("farmer_require_mobile_verification__present", "1");
+      formData.set("farmer_require_mobile_verification", enabled ? "1" : "0");
+      const result = await updateSystemSettingsAction(null, formData);
+      if (!result.success || !result.data) {
+        toast.error(result.errors?.farmer_require_mobile_verification?.[0] ?? result.message);
+        return;
+      }
+
+      const required = result.data.settings.farmer_require_mobile_verification;
+      setPlatformState((current) => ({
+        ...current,
+        otp_safety: { ...current.otp_safety, mobile_verification_required: required },
+      }));
+      toast.success(result.message);
+    } catch {
+      toast.error(isNe ? "दर्ताको SMS सेटिङ सुरक्षित गर्न सकिएन।" : "Could not save registration SMS settings.");
+    } finally {
+      setPlatformBusy(null);
+    }
   }
 
   async function saveSms(key: "sms" | "sparrow" | "twilio", confirmed = false) {
@@ -780,8 +808,8 @@ export function NotificationSettingsView({
           {platformState.otp_safety.mobile_verification_required && (
             <Alert tone="warning" title={isNe ? "मोबाइल OTP आवश्यक छ" : "Mobile OTP is required"}>
               {isNe
-                ? "किसान दर्ताका लागि मोबाइल प्रमाणीकरण आवश्यक छ। SMS बन्द गर्न पहिले System Settings मा यो आवश्यकता हटाउनुहोस्।"
-                : "Farmer registration requires mobile verification. Turn off that requirement in System Settings before disabling SMS."}
+                ? "किसान दर्ताका लागि मोबाइल प्रमाणीकरण आवश्यक छ। SMS च्यानल बन्द गर्न पहिले दर्ताको SMS प्रमाणीकरण बन्द गर्नुहोस्।"
+                : "Turn off registration SMS verification before disabling the SMS channel."}
             </Alert>
           )}
 
@@ -797,6 +825,31 @@ export function NotificationSettingsView({
               disabled={platformBusy !== null}
               label={isNe ? "SMS सक्षम गर्नुहोस्" : "Enable SMS channel"}
               onChange={(enabled) => void (enabled ? savePlatform("sms", { enabled }) : saveSms("sms"))}
+            />
+          </Card>
+
+          <Card className="flex flex-wrap items-center justify-between gap-4 border border-line p-4">
+            <div className="space-y-1">
+              <h2 className="text-sm font-bold text-ink">
+                {isNe ? "किसान दर्ताको SMS प्रमाणीकरण" : "Farmer registration SMS verification"}
+              </h2>
+              <p className="text-sm text-muted">
+                {isNe
+                  ? "यो बन्द हुँदा अधिकृत कर्मचारीले खाता स्वीकृत गर्नुअघि मोबाइल नम्बर पुष्टि गर्छन्।"
+                  : "When off, an authorized reviewer must confirm the farmer’s mobile number before approving the account."}
+              </p>
+              {!canManageRegistration ? (
+                <p className="text-xs text-muted">{isNe ? "यसलाई परिवर्तन गर्न प्रणाली सेटिङको अनुमति चाहिन्छ।" : "Changing this requires System Settings access."}</p>
+              ) : !platformState.enabled_channels.sms && !platformState.otp_safety.mobile_verification_required ? (
+                <p className="text-xs text-muted">{isNe ? "पहिले SMS च्यानल र एउटा प्रदायक कन्फिगर गर्नुहोस्।" : "Enable the SMS channel and configure a provider first."}</p>
+              ) : null}
+            </div>
+            <PlatformToggle
+              checked={platformState.otp_safety.mobile_verification_required}
+              disabled={platformBusy !== null || !canManageRegistration ||
+                (!platformState.otp_safety.mobile_verification_required && !platformState.enabled_channels.sms)}
+              label={isNe ? "किसान दर्ताका लागि SMS कोड आवश्यक गर्नुहोस्" : "Require an SMS code for registration"}
+              onChange={(enabled) => void saveRegistrationSms(enabled)}
             />
           </Card>
 

@@ -22,8 +22,9 @@ import type {
 
 export function loadNotificationsList(
   page: number,
+  unreadOnly = false,
 ): Promise<AdminListResult<AdminNotificationItem>> {
-  const query = queryString({ page, per_page: 20 });
+  const query = queryString({ page, per_page: 20, unread: unreadOnly ? 1 : undefined });
   return loadAdminList<AdminNotificationItem>(`/notifications?${query}`);
 }
 

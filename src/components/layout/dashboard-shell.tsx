@@ -308,7 +308,10 @@ export function DashboardShell({
       <LanguageSwitcher />
       {headerNotifications ? (
         <Suspense fallback={notificationPlaceholder}>
-          <StreamingHeaderNotifications summary={headerNotifications} />
+          <StreamingHeaderNotifications
+            summary={headerNotifications}
+            inboxHref={isAdmin ? "/admin/notifications/in-app-logs" : isFarmer ? "/farmer/notifications" : undefined}
+          />
         </Suspense>
       ) : notificationPlaceholder}
       {isAdmin || isFarmer ? (

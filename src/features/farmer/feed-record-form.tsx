@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronDown, ChevronUp, Leaf, Pill, Wheat } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useMemo, useRef, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 
 import { FarmerFarmAnimalPicker } from "@/components/common/farmer-farm-animal-picker";
 import { Alert } from "@/components/ui/alert";
@@ -36,6 +36,7 @@ import { formatNumber } from "@/lib/i18n/format";
 
 export type FeedCategoryGroup = "feed" | "supplement" | "forage";
 type FeedScope = "farm" | "animal" | "group";
+type ProductLine = { id: number; productId: string; unitId: string };
 
 const CATEGORY_KINDS: Record<FeedCategoryGroup, readonly string[]> = {
   feed: ["feed", "concentrate", "traditional", "other"],
@@ -81,7 +82,6 @@ export function FeedRecordForm({
   const isNe = locale === "ne";
   const router = useRouter();
   const toast = useToast();
-  const formRef = useRef<HTMLFormElement>(null);
 
   const preferredFarm = usePreferredFarmerFarm();
   const [selectedFarmerCode, setSelectedFarmerCode] = useState<string>(initialFarmerCode);
@@ -96,11 +96,8 @@ export function FeedRecordForm({
 
   const [scope, setScope] = useState<FeedScope>(initialAnimalCode ? "animal" : "farm");
   const [formAnimalCode, setFormAnimalCode] = useState<string>(initialAnimalCode);
-  const [feedCategory, setFeedCategory] = useState<FeedCategoryGroup>(initialCategoryGroup);
-  const [feedSource, setFeedSource] = useState<string>("our_feeds");
   const [useCustomFeed, setUseCustomFeed] = useState<boolean>(feedProducts.length === 0);
   const [customCategoryId, setCustomCategoryId] = useState<string>("");
-  const [selectedProductId, setSelectedProductId] = useState<string>("");
   const [quantityInput, setQuantityInput] = useState<string>("");
   const [selectedUnitId, setSelectedUnitId] = useState<string>(() => {
     if (displaySettings?.feed_default_unit_id) {
@@ -113,6 +110,7 @@ export function FeedRecordForm({
         ? String(measurementUnits[0].id)
         : "";
   });
+  const [productLines, setProductLines] = useState<ProductLine[]>(() => [{ id: 0, productId: "", unitId: selectedUnitId }]);
   const [quantityPeriod, setQuantityPeriod] = useState<"per_day" | "per_feeding">(
     displaySettings?.feed_default_period ?? "per_day",
   );
@@ -128,7 +126,6 @@ export function FeedRecordForm({
       if (res.success) {
         toast.success(res.message);
         router.push(backHref);
-        router.refresh();
       } else {
         toast.error(res.message);
       }
@@ -148,19 +145,12 @@ export function FeedRecordForm({
     return formFarmCode ? (farmGroupsMap[formFarmCode] ?? []) : [];
   }, [formFarmCode, farmGroupsMap]);
 
-  const availableUnits = useMemo(() => {
-    return measurementUnits.filter(
-      (unit) => feedCategory === "supplement" || unit.unit_type !== "volume",
-    );
-  }, [measurementUnits, feedCategory]);
-
-  const selectedUnit = useMemo(() => {
-    return (
-      availableUnits.find((u) => String(u.id) === selectedUnitId) ??
-      availableUnits[0] ??
-      null
-    );
-  }, [availableUnits, selectedUnitId]);
+  const selectedUnit = measurementUnits.find((unit) => String(unit.id) === selectedUnitId);
+  const activeCategories = feedCategories.filter((category) => category.is_active !== false);
+  const customCategoryValue = customCategoryId || String(
+    activeCategories.find((category) => categoryMatches(category.kind, initialCategoryGroup))?.id ??
+    activeCategories[0]?.id ?? "",
+  );
 
   const selectedAnimalSpecies = useMemo(() => {
     if (scope !== "animal" || !formAnimalCode) return null;
@@ -180,34 +170,15 @@ export function FeedRecordForm({
       return norm.includes(selectedAnimalSpecies);
     };
 
-    const active = feedProducts.filter(
-      (p) => p.is_active !== false && matchesSpecies(p.applicable_species),
+    return feedProducts.filter(
+      (product) => product.is_active !== false && matchesSpecies(product.applicable_species),
+    ).sort((a, b) =>
+      Number(categoryMatches(b.category?.kind, initialCategoryGroup)) -
+      Number(categoryMatches(a.category?.kind, initialCategoryGroup)),
     );
-    const inCategory = active.filter((p) => categoryMatches(p.category?.kind, feedCategory));
-    if (feedSource === "our_feeds") {
-      return inCategory.filter((p) => p.is_feedax_product);
-    }
-    if (feedSource === "other_brand") {
-      return inCategory.filter((p) => !p.is_feedax_product);
-    }
-    return [];
-  }, [feedProducts, feedCategory, feedSource, selectedAnimalSpecies]);
+  }, [feedProducts, initialCategoryGroup, selectedAnimalSpecies]);
 
-  const customCategories = useMemo(
-    () => feedCategories.filter((c) => categoryMatches(c.kind, feedCategory)),
-    [feedCategories, feedCategory],
-  );
-
-  const customCategoryValue =
-    customCategoryId || (customCategories[0] ? String(customCategories[0].id) : "");
-
-  const showCustomForm =
-    useCustomFeed || feedSource === "local_traditional" || visibleProducts.length === 0;
-
-  const selectedProduct = useMemo(
-    () => feedProducts.find((p) => String(p.id) === selectedProductId) ?? null,
-    [feedProducts, selectedProductId],
-  );
+  const showCustomForm = allowCustomFeed && (useCustomFeed || visibleProducts.length === 0);
 
   const dailyPreview = useMemo(() => {
     const q = Number.parseFloat(quantityInput);
@@ -219,20 +190,6 @@ export function FeedRecordForm({
     return q * mult;
   }, [quantityInput, quantityPeriod, feedsPerDay]);
 
-  const sourceLabelFor = (source: "our_feeds" | "other_brand" | "local_traditional"): string => {
-    if (source === "other_brand") return isNe ? "अन्य ब्रान्ड" : "Other brands";
-    if (source === "local_traditional") {
-      return isNe ? "स्थानीय / अन्य उत्पादन" : "Local / Other products";
-    }
-    if (feedCategory === "supplement") {
-      return isNe ? "हाम्रा सप्लिमेन्ट (FEEDAX)" : "Our Supplements (FEEDAX)";
-    }
-    if (feedCategory === "forage") {
-      return isNe ? "हाम्रो फोरेज (FEEDAX)" : "Our Forage (FEEDAX)";
-    }
-    return isNe ? "हाम्रो दाना (FEEDAX)" : "Our Feed (FEEDAX)";
-  };
-
   const handleFarmChange = (nextFarm: string) => {
     setManualFarmCode(nextFarm);
     if (mode === "farmer") {
@@ -241,34 +198,9 @@ export function FeedRecordForm({
     setFormAnimalCode("");
   };
 
-  const handleCategoryChange = (next: FeedCategoryGroup) => {
-    setFeedCategory(next);
-    setFeedSource("our_feeds");
-    setSelectedProductId("");
-    setUseCustomFeed(false);
-    setCustomCategoryId("");
-    if (next !== "supplement") {
-      const current = measurementUnits.find((u) => String(u.id) === selectedUnitId);
-      if (current?.unit_type === "volume") {
-        const fallback = measurementUnits.find((u) => u.unit_type !== "volume");
-        if (fallback) setSelectedUnitId(String(fallback.id));
-      }
-    }
-  };
-
-  const handleFeedSourceChange = (nextSource: string) => {
-    setFeedSource(nextSource);
-    setSelectedProductId("");
-    setUseCustomFeed(nextSource === "local_traditional");
-  };
-
-  const handleProductChange = (productId: string) => {
-    setSelectedProductId(productId);
-    const matched = feedProducts.find((p) => String(p.id) === productId);
-    if (matched?.standard_unit?.id) {
-      setSelectedUnitId(String(matched.standard_unit.id));
-    }
-  };
+  function updateProductLine(id: number, changes: Partial<Omit<ProductLine, "id">>) {
+    setProductLines((lines) => lines.map((line) => line.id === id ? { ...line, ...changes } : line));
+  }
 
   return (
     <div className="space-y-6">
@@ -296,11 +228,12 @@ export function FeedRecordForm({
         )}
 
         {createState && !createState.success && (
-          <Alert tone="danger" title={createState.message} />
+          <Alert tone="danger" title={createState.message}>
+            {Object.values(createState.errors ?? {}).flat().map((error, index) => <p key={index}>{error}</p>)}
+          </Alert>
         )}
 
         <form
-          ref={formRef}
           onSubmit={(event) => submitFarmerAction(event, createAction)}
           className="space-y-5"
         >
@@ -345,240 +278,118 @@ export function FeedRecordForm({
             />
           )}
 
-          {/* 1. Product category: Feed / Supplements / Forage */}
-          <div className="space-y-2">
-            <p className="text-sm font-semibold text-ink">
-              {isNe ? "उत्पादन कोटी" : "Product category"}
-            </p>
-            <div className="grid grid-cols-3 gap-2.5">
-              {(
-                [
-                  { id: "feed", label: isNe ? "दाना" : "Feed", Icon: Wheat },
-                  { id: "supplement", label: isNe ? "सप्लिमेन्ट" : "Supplements", Icon: Pill },
-                  { id: "forage", label: isNe ? "फोरेज" : "Forage", Icon: Leaf },
-                ] as const
-              ).map(({ id, label, Icon }) => {
-                const active = feedCategory === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => handleCategoryChange(id)}
-                    aria-pressed={active}
-                    className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 px-2 py-4 text-sm font-bold transition-colors ${
-                      active
-                        ? "border-brand-700 bg-brand-900 text-white shadow-card"
-                        : "border-line-strong bg-surface text-ink hover:border-brand-700 hover:bg-brand-50"
-                    }`}
-                  >
-                    <Icon
-                      className={`size-5 ${active ? "text-brand-300" : "text-brand-800"}`}
-                      aria-hidden="true"
-                    />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 2. Product source */}
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-semibold text-ink">
-              {isNe ? "उत्पादन स्रोत" : "Product source"}
-            </legend>
-            <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-5">
-              {(
-                [
-                  { id: "our_feeds", label: sourceLabelFor("our_feeds") },
-                  { id: "other_brand", label: sourceLabelFor("other_brand") },
-                  { id: "local_traditional", label: sourceLabelFor("local_traditional") },
-                ] as const
-              ).map((item) => (
-                <label
-                  key={item.id}
-                  className="flex cursor-pointer items-center gap-2.5 rounded-lg px-1 py-1.5 text-sm font-medium text-ink"
-                >
-                  <input
-                    type="radio"
-                    name="feed_source"
-                    value={item.id}
-                    checked={feedSource === item.id}
-                    onChange={() => handleFeedSourceChange(item.id)}
-                    className="size-4 accent-brand-800"
-                  />
-                  {item.label}
-                </label>
-              ))}
-            </div>
+          <fieldset className="space-y-3">
+            <legend className="text-sm font-semibold text-ink">{isNe ? "दाना उत्पादन" : "Feed products"}</legend>
+            {showCustomForm ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <input type="hidden" name="feed_source" value="local_traditional" />
+                <FormField label={t("farmer.panel.feed.customName")} htmlFor="ff-custom" required>
+                  <Input id="ff-custom" name="feed_name" required maxLength={200} />
+                </FormField>
+                <FormField label={t("admin.columns.category")} htmlFor="ff-category" required>
+                  <Select id="ff-category" name="category_id" value={customCategoryValue} onChange={(event) => setCustomCategoryId(event.target.value)} required>
+                    <option value="">{isNe ? "कोटी छान्नुहोस्" : "Select category"}</option>
+                    {activeCategories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {isNe ? category.name_ne : category.name_en}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+                <FormField label={isNe ? "परिमाण" : "Quantity"} htmlFor="ff-custom-quantity" required>
+                  <Input id="ff-custom-quantity" name="quantity" type="number" inputMode="decimal" min="0.001" step="0.001" value={quantityInput} onChange={(event) => setQuantityInput(event.target.value)} required />
+                </FormField>
+                <FormField label={isNe ? "इकाई" : "Unit"} htmlFor="ff-custom-unit" required>
+                  <Select id="ff-custom-unit" name="measurement_unit_id" value={selectedUnitId} onChange={(event) => setSelectedUnitId(event.target.value)} required>
+                    <option value="">{isNe ? "इकाई छान्नुहोस्" : "Select unit"}</option>
+                    {measurementUnits.map((unit) => (
+                      <option key={unit.id} value={unit.id}>
+                        {isNe ? unit.unit_name_ne : unit.unit_name_en} ({unit.unit_symbol})
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              </div>
+            ) : visibleProducts.length === 0 ? (
+              <Alert tone="warning">{isNe ? "छान्न मिल्ने उत्पादन छैन।" : "No matching products are available."}</Alert>
+            ) : (
+              <>
+                {productLines.map((line) => {
+                  const product = visibleProducts.find((item) => String(item.id) === line.productId);
+                  return (
+                    <div key={line.id} className="space-y-2 rounded-control border border-line p-3">
+                      <div className="grid items-start gap-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
+                        <FormField label={isNe ? "उत्पादन" : "Product"} htmlFor={`ff-product-${line.id}`} required>
+                          <Select
+                            id={`ff-product-${line.id}`}
+                            name="record_product_id"
+                            value={product ? line.productId : ""}
+                            onChange={(event) => {
+                              const item = visibleProducts.find((option) => String(option.id) === event.target.value);
+                              updateProductLine(line.id, {
+                                productId: event.target.value,
+                                unitId: item?.standard_unit ? String(item.standard_unit.id) : line.unitId,
+                              });
+                            }}
+                            required
+                          >
+                            <option value="">{isNe ? "उत्पादन छान्नुहोस्" : "Select product"}</option>
+                            {visibleProducts.map((item) => (
+                              <option key={item.id} value={item.id} disabled={productLines.some((other) => other.id !== line.id && other.productId === String(item.id))}>
+                                {isNe && item.product_name_ne ? item.product_name_ne : item.product_name}
+                                {item.brand?.brand_name ? ` · ${item.brand.brand_name}` : ""}
+                              </option>
+                            ))}
+                          </Select>
+                        </FormField>
+                        <FormField label={isNe ? "परिमाण" : "Quantity"} htmlFor={`ff-quantity-${line.id}`} required>
+                          <Input id={`ff-quantity-${line.id}`} name="record_product_quantity" type="number" inputMode="decimal" min="0.001" step="0.001" required />
+                        </FormField>
+                        <FormField label={isNe ? "इकाई" : "Unit"} htmlFor={`ff-unit-${line.id}`} required>
+                          <Select id={`ff-unit-${line.id}`} name="record_product_unit_id" value={line.unitId} onChange={(event) => updateProductLine(line.id, { unitId: event.target.value })} required>
+                            <option value="">{isNe ? "इकाई छान्नुहोस्" : "Select unit"}</option>
+                            {measurementUnits.map((unit) => (
+                              <option key={unit.id} value={unit.id}>
+                                {isNe ? unit.unit_name_ne : unit.unit_name_en} ({unit.unit_symbol})
+                              </option>
+                            ))}
+                          </Select>
+                        </FormField>
+                        {productLines.length > 1 && (
+                          <Button type="button" variant="ghost" size="sm" className="self-end" onClick={() => setProductLines((lines) => lines.filter((item) => item.id !== line.id))}>
+                            <X aria-hidden="true" />
+                            {isNe ? "हटाउनुहोस्" : "Remove"}
+                          </Button>
+                        )}
+                      </div>
+                      {product?.category && (
+                        <p className="text-xs text-muted">{isNe ? product.category.name_ne : product.category.name_en}</p>
+                      )}
+                    </div>
+                  );
+                })}
+                {productLines.length < Math.min(visibleProducts.length, 10) && (
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setProductLines((lines) => [
+                    ...lines, { id: (lines.at(-1)?.id ?? 0) + 1, productId: "", unitId: selectedUnitId },
+                  ])}>
+                    <Plus aria-hidden="true" />
+                    {isNe ? "अर्को उत्पादन थप्नुहोस्" : "Add another product"}
+                  </Button>
+                )}
+              </>
+            )}
+            {allowCustomFeed && visibleProducts.length > 0 && (
+              <Button type="button" size="sm" variant="ghost" onClick={() => setUseCustomFeed(!showCustomForm)}>
+                {showCustomForm
+                  ? isNe ? "सूचीबाट छान्नुहोस्" : "Choose from catalogue"
+                  : isNe ? "स्थानीय दाना लेख्नुहोस्" : "Enter a local feed"}
+              </Button>
+            )}
           </fieldset>
 
-          {/* 3. Select product (or custom name) */}
-          <div className="space-y-3">
-            {!showCustomForm ? (
-              <FormField
-                label={isNe ? "उत्पादन छान्नुहोस्" : "Select product"}
-                htmlFor="ff-prod"
-                required
-              >
-                <Select
-                  id="ff-prod"
-                  name="feed_product_id"
-                  value={selectedProductId}
-                  onChange={(e) => handleProductChange(e.target.value)}
-                  required
-                >
-                  <option value="">
-                    {feedCategory === "supplement"
-                      ? isNe ? "सप्लिमेन्ट छान्नुहोस्" : "Select supplement"
-                      : feedCategory === "forage"
-                        ? isNe ? "फोरेज छान्नुहोस्" : "Select forage"
-                        : isNe ? "दाना छान्नुहोस्" : "Select feed"}
-                  </option>
-                  {visibleProducts.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {isNe && p.product_name_ne ? p.product_name_ne : p.product_name}
-                      {p.brand?.brand_name ? ` (${p.brand.brand_name})` : ""}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FormField
-                  label={t("farmer.panel.feed.customName")}
-                  htmlFor="ff-custom"
-                  required
-                >
-                  <Input
-                    id="ff-custom"
-                    name="feed_name"
-                    type="text"
-                    placeholder={t("farmer.panel.feed.customPlaceholder")}
-                    required
-                  />
-                </FormField>
-                {(customCategories.length > 0 || feedCategories.length > 0) && (
-                  <FormField label={t("admin.columns.category")} htmlFor="ff-cat" required>
-                    <Select
-                      id="ff-cat"
-                      name="category_id"
-                      value={
-                        customCategoryValue ||
-                        (feedCategories[0] ? String(feedCategories[0].id) : "")
-                      }
-                      onChange={(e) => setCustomCategoryId(e.target.value)}
-                      required
-                    >
-                      {(customCategories.length > 0 ? customCategories : feedCategories).map(
-                        (cat) => (
-                          <option key={cat.id} value={cat.id}>
-                            {isNe ? cat.name_ne : cat.name_en}
-                          </option>
-                        ),
-                      )}
-                    </Select>
-                  </FormField>
-                )}
-              </div>
-            )}
-
-            {selectedProduct && (
-              <div className="flex items-start gap-3 rounded-lg border border-line bg-surface p-2.5 text-xs text-muted">
-                {selectedProduct.image_path && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={`/api/feed-products/${selectedProduct.id}/image`}
-                    alt={selectedProduct.product_name}
-                    className="size-12 shrink-0 rounded-lg border border-line object-cover"
-                  />
-                )}
-                <div className="min-w-0">
-                  <p className="font-semibold text-ink">
-                    {isNe && selectedProduct.product_name_ne
-                      ? selectedProduct.product_name_ne
-                      : selectedProduct.product_name}
-                    {selectedProduct.product_code ? ` · ${selectedProduct.product_code}` : ""}
-                  </p>
-                  {selectedProduct.packaging_info && (
-                    <p>{isNe ? "प्याकेजिङ" : "Packaging"}: {selectedProduct.packaging_info}</p>
-                  )}
-                  {selectedProduct.approved_usage && (
-                    <p>{isNe ? "स्वीकृत प्रयोग" : "Approved usage"}: {selectedProduct.approved_usage}</p>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {allowCustomFeed && feedSource !== "local_traditional" && visibleProducts.length > 0 && (
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand-800">
-                <input
-                  type="checkbox"
-                  checked={useCustomFeed}
-                  onChange={(e) => {
-                    setUseCustomFeed(e.target.checked);
-                    if (e.target.checked) setSelectedProductId("");
-                  }}
-                  className="size-4 accent-brand-800"
-                />
-                {isNe ? "सूचीमा नभए आफ्नै नाम लेख्नुहोस्" : "Not listed? Enter a custom name"}
-              </label>
-            )}
-          </div>
-
-          {/* 4. Quantity + Unit + Feeding date */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <FormField
-              label={isNe ? "परिमाण" : "Quantity"}
-              htmlFor="ff-qty"
-              required
-            >
-              <Input
-                id="ff-qty"
-                name="quantity"
-                type="number"
-                inputMode="decimal"
-                min="0.01"
-                step="0.01"
-                placeholder={isNe ? "परिमाण लेख्नुहोस्" : "Enter quantity"}
-                value={quantityInput}
-                onChange={(e) => setQuantityInput(e.target.value)}
-                required
-              />
-            </FormField>
-
-            <FormField label={isNe ? "इकाई" : "Unit"} htmlFor="ff-unit" required>
-              <Select
-                id="ff-unit"
-                name="measurement_unit_id"
-                value={selectedUnitId}
-                onChange={(e) => setSelectedUnitId(e.target.value)}
-                required
-              >
-                <option value="">{isNe ? "इकाई छान्नुहोस्" : "Select unit"}</option>
-                {availableUnits.map((unit) => (
-                  <option key={unit.id} value={unit.id}>
-                    {isNe ? unit.unit_name_ne : unit.unit_name_en} ({unit.unit_symbol})
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-
-            <FormField
-              label={isNe ? "दाना दिने मिति" : "Feeding date"}
-              htmlFor="ff-start"
-              required
-            >
-              <Input
-                id="ff-start"
-                name="start_date"
-                type="date"
-                defaultValue={todayIso}
-                max={todayIso}
-                required
-              />
-            </FormField>
-          </div>
+          <FormField label={isNe ? "दाना दिने मिति" : "Feeding date"} htmlFor="ff-start" required>
+            <Input id="ff-start" name="start_date" type="date" defaultValue={todayIso} max={todayIso} required />
+          </FormField>
 
           {!showScheduleAdvanced && (
             <input type="hidden" name="quantity_period" value={quantityPeriod} />
@@ -747,7 +558,7 @@ export function FeedRecordForm({
                     <FormField label="Animals Covered" htmlFor="ff-cov">
                       <Input id="ff-cov" name="animals_covered" type="number" min={1} />
                     </FormField>
-                    <div className="sm:col-span-2">
+                    {showCustomForm && <div className="sm:col-span-2">
                       <FormField label="Ingredients (Comma-separated)" htmlFor="ff-ing">
                         <Input
                           id="ff-ing"
@@ -755,14 +566,14 @@ export function FeedRecordForm({
                           placeholder="Maize, Mustard cake, Bran"
                         />
                       </FormField>
-                    </div>
+                    </div>}
                   </>
                 )}
               </div>
             )}
           </div>
 
-          {dailyPreview !== null && (
+          {showCustomForm && dailyPreview !== null && (
             <div className="flex items-center justify-between rounded-control border border-brand-200 bg-brand-50 px-4 py-2.5">
               <span className="text-xs font-semibold text-brand-800">
                 {t("farmer.panel.feed.dailyPreview")}
@@ -784,7 +595,7 @@ export function FeedRecordForm({
             </Link>
             <Button
               type="submit"
-              disabled={isCreating}
+              disabled={isCreating || (!showCustomForm && visibleProducts.length === 0)}
               className="w-full bg-brand-800 text-white hover:bg-brand-900 sm:w-auto sm:min-w-44"
             >
               {isCreating
