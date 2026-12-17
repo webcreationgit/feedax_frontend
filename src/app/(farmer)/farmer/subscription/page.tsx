@@ -34,10 +34,17 @@ export default async function FarmerSubscriptionPage() {
     subscriptions: [],
     payments: [],
   });
+  const businessDate = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Kathmandu",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 
   return (
     <SubscriptionView
       countryCode={overview.country_code}
+      businessDate={businessDate}
       paymentMethods={overview.payment_methods ?? []}
       plans={overview.plans}
       current={overview.current_subscription}

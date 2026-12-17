@@ -88,6 +88,7 @@ function subscriptionBadge(status: string, isNe: boolean) {
 
 export function SubscriptionView({
   countryCode,
+  businessDate,
   paymentMethods,
   plans,
   current,
@@ -95,6 +96,7 @@ export function SubscriptionView({
   payments,
 }: {
   countryCode: string;
+  businessDate: string;
   paymentMethods: ("cash" | "dynamix_qr")[];
   plans: SubscriptionPlanOption[];
   current: FarmerSubscriptionRow | null;
@@ -103,6 +105,14 @@ export function SubscriptionView({
 }) {
   const { locale } = useTranslation();
   const isNe = locale === "ne";
+  const dayMs = 86400000;
+  const todayMs = Date.parse(businessDate);
+  const startMs = current?.starts_at ? Date.parse(current.starts_at.slice(0, 10)) : null;
+  const endMs = current?.expires_at ? Date.parse(current.expires_at.slice(0, 10)) + dayMs : null;
+  const daysLeft = endMs === null ? null : Math.max(0, (endMs - todayMs) / dayMs);
+  const elapsedPct = startMs !== null && endMs !== null && endMs > startMs
+    ? Math.round(Math.min(1, Math.max(0, (todayMs - startMs) / (endMs - startMs))) * 100)
+    : null;
   const router = useRouter();
   const toast = useToast();
 
@@ -295,22 +305,13 @@ export function SubscriptionView({
                 {isNe ? "हालको सदस्यता स्थिति" : "Current Subscription"}
               </h2>
             </div>
-            {current?.expires_at && (() => {
-              const daysLeft = Math.max(0, Math.ceil((new Date(current.expires_at).getTime() - Date.now()) / 86400000));
-              return (
-                <Badge tone="info">
-                  {isNe ? `${formatNumber(daysLeft, locale)} दिन बाँकी` : `${formatNumber(daysLeft, locale)} days remaining`}
-                </Badge>
-              );
-            })()}
+            {daysLeft !== null && (
+              <Badge tone="info">
+                {isNe ? `${formatNumber(daysLeft, locale)} दिन बाँकी` : `${formatNumber(daysLeft, locale)} days remaining`}
+              </Badge>
+            )}
           </div>
-          {current ? (() => {
-            const startMs = current.starts_at ? new Date(current.starts_at).getTime() : Date.now();
-            const endMs = current.expires_at ? new Date(current.expires_at).getTime() : Date.now();
-            const totalDays = Math.max(1, Math.round((endMs - startMs) / 86400000));
-            const daysLeft = Math.max(0, Math.ceil((endMs - Date.now()) / 86400000));
-            const elapsedPct = Math.min(100, Math.max(2, Math.round(((totalDays - daysLeft) / totalDays) * 100)));
-            return (
+          {current ? (
               <div className="space-y-2.5 text-sm">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2.5">
@@ -331,12 +332,12 @@ export function SubscriptionView({
                     <span className="text-xs font-medium text-muted"> / {isNe ? "वर्ष" : "year"}</span>
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-brand-100">
-                  <div
-                    className="h-full rounded-full bg-brand-600 transition-all"
-                    style={{ width: `${elapsedPct}%` }}
-                  />
-                </div>
+                {elapsedPct !== null && (
+                  <div role="progressbar" aria-label={isNe ? "सदस्यता अवधि" : "Subscription term elapsed"} aria-valuenow={elapsedPct}
+                    className="h-2 w-full overflow-hidden rounded-full bg-brand-100">
+                    <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${elapsedPct}%` }} />
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                   <span>
                     {isNe ? "सुरु मिति:" : "Started:"}{" "}
@@ -356,8 +357,7 @@ export function SubscriptionView({
                   </span>
                 </div>
               </div>
-            );
-          })() : (
+          ) : (
             <p className="text-sm text-muted">
               {isNe
                 ? "हाल कुनै सक्रिय वार्षिक सदस्यता छैन। सबै फार्म अभिलेख र मोड्युलहरू पूर्ण रूपमा खुला छन्।"
