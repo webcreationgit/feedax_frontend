@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import type { AdminRegion } from "@/features/admin/types";
 import { useTranslation } from "@/hooks/use-translation";
@@ -158,36 +159,23 @@ export function RegionPicker({
       </FormField>
 
       <FormField label={t("address.ward")} htmlFor={`${name}_ward`}>
-        {wards.length > 0 ? (
-          <Select
-            id={`${name}_ward`}
-            value={wardId}
-            disabled={!municipalityId}
-            onChange={(e) => setWardId(e.target.value)}
-          >
-            <option value="">{t("admin.value.notSet")}</option>
-            {wards.map((w) => (
-              <option key={w.id} value={w.id}>
-                {labelFor(w)}
-              </option>
-            ))}
-          </Select>
-        ) : (
-          <Select
-            id={`${name}_ward`}
-            name={wardName}
-            value={wardNumber}
-            disabled={!municipalityId}
-            onChange={(e) => setWardNumber(e.target.value)}
-          >
-            <option value="">{t("admin.value.notSet")}</option>
-            {Array.from({ length: 35 }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>
-                {locale === "ne" ? `वडा नं. ${n}` : `Ward ${n}`}
-              </option>
-            ))}
-          </Select>
-        )}
+        <Input
+          id={`${name}_ward`}
+          name={wardName}
+          type="number"
+          min={1}
+          max={35}
+          inputMode="numeric"
+          placeholder="1–35"
+          value={wardNumber}
+          disabled={!municipalityId}
+          onChange={(e) => {
+            const raw = e.target.value;
+            if (raw === "" || (/^\d+$/.test(raw) && Number(raw) >= 1 && Number(raw) <= 35)) {
+              setWardNumber(raw);
+            }
+          }}
+        />
       </FormField>
     </div>
   );

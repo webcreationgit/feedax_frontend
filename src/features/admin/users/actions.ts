@@ -277,3 +277,34 @@ export async function assignUserRolesAction(
     };
   }
 }
+
+export async function deleteUserAction(userId: number): Promise<{ success: boolean; message: string; errors?: Record<string, string[]> }> {
+  try {
+    const { message } = await callLaravel(`/users/${userId}`, {
+      method: "DELETE",
+    });
+
+    revalidatePath("/admin/users");
+    revalidatePath("/admin/farmers");
+    revalidatePath("/admin/farms");
+    revalidatePath("/admin/animals");
+
+    return {
+      success: true,
+      message: message || "User permanently deleted.",
+    };
+  } catch (error) {
+    if (error instanceof LaravelError) {
+      return {
+        success: false,
+        message: error.message,
+        errors: error.errors,
+      };
+    }
+
+    return {
+      success: false,
+      message: "Failed to delete user.",
+    };
+  }
+}

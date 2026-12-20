@@ -636,37 +636,22 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
                   </FormField>
 
                   <FormField label={t("register.ward")} htmlFor="reg-ward">
-                    {wards.length > 0 ? (
-                      <select
-                        id="reg-ward"
-                        value={form.wardId}
-                        onChange={(event) => update("wardId", event.target.value)}
-                        disabled={!form.municipalityId}
-                        className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm disabled:opacity-60"
-                      >
-                        <option value="">{t("register.select")}</option>
-                        {wards.map((region) => (
-                          <option key={region.id} value={region.id}>
-                            {regionLabel(region)}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <select
-                        id="reg-ward"
-                        value={form.wardNumber}
-                        onChange={(event) => update("wardNumber", event.target.value)}
-                        disabled={!form.municipalityId}
-                        className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm disabled:opacity-60"
-                      >
-                        <option value="">{t("register.select")}</option>
-                        {Array.from({ length: 35 }, (_, index) => index + 1).map((num) => (
-                          <option key={num} value={num}>
-                            {locale === "ne" ? `वडा ${num}` : `Ward ${num}`}
-                          </option>
-                        ))}
-                      </select>
-                    )}
+                    <Input
+                      id="reg-ward"
+                      type="number"
+                      min={1}
+                      max={35}
+                      inputMode="numeric"
+                      placeholder="1–35"
+                      value={form.wardNumber}
+                      onChange={(event) => {
+                        const raw = event.target.value;
+                        if (raw === "" || (/^\d+$/.test(raw) && Number(raw) >= 1 && Number(raw) <= 35)) {
+                          update("wardNumber", raw);
+                        }
+                      }}
+                      disabled={!form.municipalityId}
+                    />
                   </FormField>
 
                   <FormField label={t("register.village")} htmlFor="reg-village">

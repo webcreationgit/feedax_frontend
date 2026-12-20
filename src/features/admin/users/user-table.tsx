@@ -1,14 +1,18 @@
 "use client";
 
-import { Eye, Pencil, Plus, ShieldAlert } from "lucide-react";
+import { Eye, Pencil, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { DataTableColumn } from "@/components/ui/data-table";
 import { DataTable } from "@/components/ui/data-table";
+import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput } from "@/components/ui/search-input";
+import { useToast } from "@/components/ui/toast";
 import { dashboardLabel } from "@/features/dashboard/labels";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatNumber } from "@/lib/i18n/format";
@@ -17,6 +21,7 @@ import { cn } from "@/utils/cn";
 import { AdminFilterField, AdminFilters, AdminPager, adminSelectClassName } from "../admin-ui";
 import type { AdminUserFilters } from "../data";
 import type { AdminListResult, AdminUserRow } from "../types";
+import { deleteUserAction } from "./actions";
 import { UserStatusDialog } from "./user-status-dialog";
 import { UserSummaryCards } from "./user-summary-cards";
 import type { UserSummaryStats } from "./types";
@@ -43,7 +48,11 @@ interface UserTableProps {
 
 export function UserTable({ result, filters, query, stats }: UserTableProps) {
   const { t, locale } = useTranslation();
+  const isNe = locale === "ne";
+  const toast = useToast();
   const [selectedUserForStatus, setSelectedUserForStatus] = useState<AdminUserRow | null>(null);
+  const [selectedUserForDelete, setSelectedUserForDelete] = useState<AdminUserRow | null>(null);
+  const [deleting, startDelete] = useTransition();
 
   const columns: DataTableColumn<AdminUserRow>[] = [
     {
@@ -169,10 +178,18 @@ export function UserTable({ result, filters, query, stats }: UserTableProps) {
           <button
             type="button"
             onClick={() => setSelectedUserForStatus(row)}
-            className="size-7 rounded bg-[#ff4d4f] hover:bg-[#ff3537] text-white grid place-items-center transition-colors cursor-pointer"
+            className="size-7 rounded bg-amber-500 hover:bg-amber-600 text-white grid place-items-center transition-colors cursor-pointer"
             title={t("admin.users.changeStatus")}
           >
             <ShieldAlert className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedUserForDelete(row)}
+            className="size-7 rounded bg-[#ff4d4f] hover:bg-[#ff3537] text-white grid place-items-center transition-colors cursor-pointer"
+            title={isNe ? "स्थायी रूपमा मेटाउनुहोस्" : "Delete user permanently"}
+          >
+            <Trash2 className="size-3.5" />
           </button>
         </div>
       ),
@@ -281,6 +298,60 @@ export function UserTable({ result, filters, query, stats }: UserTableProps) {
           }}
         />
       )}
+
+      <Dialog
+        open={Boolean(selectedUserForDelete)}
+        onClose={() => !deleting && setSelectedUserForDelete(null)}
+        title={isNe ? "प्रयोगकर्ता स्थायी रूपमा मेटाउनुहोस्" : "Permanently Delete User"}
+        footer={
+          selectedUserForDelete ? (
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={deleting}
+                onClick={() => setSelectedUserForDelete(null)}
+              >
+                {isNe ? "रद्द" : "Cancel"}
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                loading={deleting}
+                onClick={() => {
+                  const target = selectedUserForDelete;
+                  startDelete(async () => {
+                    const res = await deleteUserAction(target.id);
+                    if (res.success) {
+                      toast.success(res.message);
+                      setSelectedUserForDelete(null);
+                      window.location.reload();
+                    } else {
+                      toast.error(res.message);
+                    }
+                  });
+                }}
+              >
+                <Trash2 className="mr-1.5 size-4" aria-hidden="true" />
+                {isNe ? "स्थायी रूपमा मेटाउनुहोस्" : "Delete Permanently"}
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {selectedUserForDelete && (
+          <div className="space-y-3 text-sm">
+            <Alert tone="danger">
+              {isNe
+                ? "चेतावनी: यो कार्य पूर्ववत गर्न सकिँदैन। यस प्रयोगकर्ताका सबै फार्म, पशु, दूध, दाना, स्वास्थ्य, खोप, र भुक्तानी अभिलेखहरू स्थायी रूपमा मेटिनेछन्।"
+                : "Warning: This action is permanent and cannot be undone. All farm, animal, milk, feed, health, vaccination, and payment records belonging to this user will be permanently deleted."}
+            </Alert>
+            <p className="text-ink">
+              <strong>{selectedUserForDelete.name}</strong> ({selectedUserForDelete.mobile})
+            </p>
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 }
