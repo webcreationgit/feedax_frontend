@@ -352,7 +352,7 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
       });
 
       resetBrowserQueryClient();
-      router.replace("/register/status");
+      router.replace(form.code.trim() ? "/farmer" : "/register/status");
     } catch (error) {
       if (error instanceof AuthClientError) {
         const mobileError = error.errors?.mobile?.[0] ?? "";
