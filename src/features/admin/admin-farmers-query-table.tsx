@@ -190,7 +190,7 @@ export function AdminFarmersQueryTable({
                 editHref={canEdit ? `${basePath}/${encoded}/edit` : undefined}
                 editLabel={t("admin.actions.edit")}
               />
-              {canEdit && row.original.primary_user_id && (
+              {canEdit && row.original.primary_user?.id && (
                 <button
                   type="button"
                   onClick={() => setDeleteTarget(row.original)}
@@ -423,7 +423,7 @@ export function AdminFarmersQueryTable({
         onClose={() => !deleting && setDeleteTarget(null)}
         title={isNe ? "किसान स्थायी रूपमा मेटाउनुहोस्" : "Permanently Delete Farmer"}
         footer={
-          deleteTarget?.primary_user_id ? (
+          deleteTarget?.primary_user?.id ? (
             <>
               <Button
                 type="button"
@@ -438,7 +438,7 @@ export function AdminFarmersQueryTable({
                 variant="danger"
                 loading={deleting}
                 onClick={() => {
-                  const userId = deleteTarget.primary_user_id!;
+                  const userId = deleteTarget.primary_user!.id;
                   startDelete(async () => {
                     const res = await deleteUserAction(userId);
                     if (res.success) {
