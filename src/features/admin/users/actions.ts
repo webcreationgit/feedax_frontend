@@ -279,9 +279,16 @@ export async function assignUserRolesAction(
 }
 
 export async function deleteUserAction(userId: number): Promise<{ success: boolean; message: string; errors?: Record<string, string[]> }> {
+  const token = await getSessionToken();
+
+  if (!token) {
+    return { success: false, message: "Authentication required." };
+  }
+
   try {
     const { message } = await callLaravel(`/users/${userId}`, {
       method: "DELETE",
+      token,
     });
 
     revalidatePath("/admin/users");

@@ -7,14 +7,19 @@ import {
   type ColumnDef,
   type VisibilityState,
 } from "@tanstack/react-table";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput } from "@/components/ui/search-input";
+import { useToast } from "@/components/ui/toast";
 import { InfoHint } from "@/components/ui/tooltip";
+import { deleteUserAction } from "@/features/admin/users/actions";
 import { dashboardLabel } from "@/features/dashboard/labels";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatBusinessDate, formatNumber } from "@/lib/i18n/format";
@@ -72,6 +77,10 @@ export function AdminFarmersQueryTable({
   canEdit?: boolean;
 }) {
   const { t, locale } = useTranslation();
+  const isNe = locale === "ne";
+  const toast = useToast();
+  const [deleteTarget, setDeleteTarget] = useState<AdminFarmerRow | null>(null);
+  const [deleting, startDelete] = useTransition();
   const { data, isPending } = useAdminFarmers(filters);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
@@ -174,17 +183,29 @@ export function AdminFarmersQueryTable({
           const encoded = encodeURIComponent(row.original.farmer_code);
 
           return (
-            <RestronpActions
-              viewHref={`${basePath}/${encoded}`}
-              viewLabel={t("admin.actions.view")}
-              editHref={canEdit ? `${basePath}/${encoded}/edit` : undefined}
-              editLabel={t("admin.actions.edit")}
-            />
+            <div className="flex items-center gap-1.5">
+              <RestronpActions
+                viewHref={`${basePath}/${encoded}`}
+                viewLabel={t("admin.actions.view")}
+                editHref={canEdit ? `${basePath}/${encoded}/edit` : undefined}
+                editLabel={t("admin.actions.edit")}
+              />
+              {canEdit && row.original.primary_user_id && (
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(row.original)}
+                  className="grid size-7 cursor-pointer place-items-center rounded bg-[#ff4d4f] text-white transition-colors hover:bg-[#ff3537]"
+                  title={isNe ? "स्थायी रूपमा मेटाउनुहोस्" : "Delete farmer permanently"}
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              )}
+            </div>
           );
         },
       },
     ],
-    [basePath, canEdit, locale, t],
+    [basePath, canEdit, isNe, locale, t],
   );
 
   const rows = data?.status === "ok" ? data.rows : [];
@@ -396,6 +417,60 @@ export function AdminFarmersQueryTable({
           </div>
         </div>
       )}
+
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        title={isNe ? "किसान स्थायी रूपमा मेटाउनुहोस्" : "Permanently Delete Farmer"}
+        footer={
+          deleteTarget?.primary_user_id ? (
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                {isNe ? "रद्द" : "Cancel"}
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                loading={deleting}
+                onClick={() => {
+                  const userId = deleteTarget.primary_user_id!;
+                  startDelete(async () => {
+                    const res = await deleteUserAction(userId);
+                    if (res.success) {
+                      toast.success(res.message);
+                      setDeleteTarget(null);
+                      window.location.reload();
+                    } else {
+                      toast.error(res.message);
+                    }
+                  });
+                }}
+              >
+                <Trash2 className="mr-1.5 size-4" aria-hidden="true" />
+                {isNe ? "स्थायी रूपमा मेटाउनुहोस्" : "Delete Permanently"}
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {deleteTarget && (
+          <div className="space-y-3 text-sm">
+            <Alert tone="danger">
+              {isNe
+                ? "चेतावनी: यो कार्य पूर्ववत गर्न सकिँदैन। यस किसानको खाता, सबै फार्म, पशु, दूध, दाना, स्वास्थ्य, खोप, र भुक्तानी अभिलेखहरू स्थायी रूपमा मेटिनेछन्।"
+                : "Warning: This action is permanent and cannot be undone. This farmer's user account and all farm, animal, milk, feed, health, vaccination, and payment records will be permanently deleted."}
+            </Alert>
+            <p className="text-ink">
+              <strong>{deleteTarget.full_name}</strong> ({deleteTarget.farmer_code} · {deleteTarget.mobile})
+            </p>
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 }
