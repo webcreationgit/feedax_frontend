@@ -26,5 +26,5 @@ export default async function RegistrationStatusPage() {
 
   const status = await loadRegistrationStatus();
 
-  return <RegistrationStatusView status={status} />;
+  return <RegistrationStatusView status={status} mobile={session.user.mobile} />;
 }

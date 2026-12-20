@@ -2,10 +2,15 @@
 
 import { CheckCircle2, Clock, Info, XCircle } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
+import { Alert } from "@/components/ui/alert";
+import { Button, buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/hooks/use-translation";
-import { buttonStyles } from "@/components/ui/button";
+import { postAuth } from "@/lib/auth/client";
 import type { TranslationKey } from "@/lib/i18n";
 import { formatBusinessDate } from "@/lib/i18n/format";
 
@@ -42,8 +47,52 @@ const STATUS_META: Record<
   },
 };
 
-export function RegistrationStatusView({ status }: { status: RegistrationStatus | null }) {
+export function RegistrationStatusView({
+  status,
+  mobile,
+}: {
+  status: RegistrationStatus | null;
+  mobile?: string;
+}) {
   const { t, locale } = useTranslation();
+  const isNe = locale === "ne";
+  const router = useRouter();
+  const [otpCode, setOtpCode] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpBusy, setOtpBusy] = useState<"send" | "verify" | null>(null);
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [otpMessage, setOtpMessage] = useState<string | null>(null);
+
+  async function handleSendOtp() {
+    if (!mobile) return;
+    setOtpBusy("send");
+    setOtpError(null);
+    setOtpMessage(null);
+    try {
+      await postAuth("/api/auth/otp/request", { mobile, purpose: "login" });
+      setOtpSent(true);
+      setOtpMessage(isNe ? "तपाईंको मोबाइलमा प्रमाणीकरण कोड पठाइयो।" : "Verification code sent to your mobile.");
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : "Failed to send verification code.");
+    } finally {
+      setOtpBusy(null);
+    }
+  }
+
+  async function handleVerifyOtp() {
+    if (!mobile || otpCode.trim().length !== 6) return;
+    setOtpBusy("verify");
+    setOtpError(null);
+    try {
+      await postAuth("/api/auth/otp/verify", { mobile, code: otpCode.trim() });
+      router.replace("/farmer");
+      router.refresh();
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : "Invalid or expired verification code.");
+    } finally {
+      setOtpBusy(null);
+    }
+  }
 
   if (status === null) {
     return (
@@ -132,6 +181,47 @@ export function RegistrationStatusView({ status }: { status: RegistrationStatus 
             </div>
           )}
         </dl>
+
+        {status.status === "pending" && !needsManualVerification && mobile && (
+          <div className="mt-5 space-y-3 rounded-control border border-brand-200 bg-brand-50/40 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold text-ink">
+                {isNe ? "OTP बाट मोबाइल प्रमाणित गर्नुहोस्" : "Verify Mobile via OTP"}
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                loading={otpBusy === "send"}
+                disabled={otpBusy !== null}
+                onClick={() => void handleSendOtp()}
+              >
+                {otpSent ? t("register.code.resend") : t("register.code.send")}
+              </Button>
+            </div>
+            {otpError && <Alert tone="danger">{otpError}</Alert>}
+            {otpMessage && <Alert tone="success">{otpMessage}</Alert>}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder={isNe ? "६ अंकको कोड" : "6-digit code"}
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              />
+              <Button
+                type="button"
+                loading={otpBusy === "verify"}
+                disabled={otpBusy !== null || otpCode.trim().length !== 6}
+                onClick={() => void handleVerifyOtp()}
+                className="shrink-0"
+              >
+                {isNe ? "प्रमाणित गर्नुहोस्" : "Verify & Continue"}
+              </Button>
+            </div>
+          </div>
+        )}
 
         {status.status === "pending" && (
           <div className="mt-4 flex items-start gap-2 rounded-control border border-line bg-surface p-3 text-xs text-muted">
