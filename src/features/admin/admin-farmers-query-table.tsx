@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import {
   flexRender,
   getCoreRowModel,
@@ -9,6 +10,7 @@ import {
 } from "@tanstack/react-table";
 import { Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition, type ReactNode } from "react";
 
 import { Alert } from "@/components/ui/alert";
@@ -23,7 +25,7 @@ import { deleteUserAction } from "@/features/admin/users/actions";
 import { dashboardLabel } from "@/features/dashboard/labels";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatBusinessDate, formatNumber } from "@/lib/i18n/format";
-import type { AdminFarmerListFilters } from "@/lib/query/query-keys";
+import { queryKeys, type AdminFarmerListFilters } from "@/lib/query/query-keys";
 import { cn } from "@/utils/cn";
 
 import {
@@ -79,7 +81,10 @@ export function AdminFarmersQueryTable({
   const { t, locale } = useTranslation();
   const isNe = locale === "ne";
   const toast = useToast();
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const [deleteTarget, setDeleteTarget] = useState<AdminFarmerRow | null>(null);
+  const [deletedCodes, setDeletedCodes] = useState<string[]>([]);
   const [deleting, startDelete] = useTransition();
   const { data, isPending } = useAdminFarmers(filters);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
@@ -208,7 +213,13 @@ export function AdminFarmersQueryTable({
     [basePath, canEdit, isNe, locale, t],
   );
 
-  const rows = data?.status === "ok" ? data.rows : [];
+  const rows = useMemo(
+    () =>
+      data?.status === "ok"
+        ? data.rows.filter((r) => !deletedCodes.includes(r.farmer_code))
+        : [],
+    [data, deletedCodes],
+  );
 
   const table = useReactTable({
     data: rows,
@@ -439,12 +450,17 @@ export function AdminFarmersQueryTable({
                 loading={deleting}
                 onClick={() => {
                   const userId = deleteTarget.primary_user!.id;
+                  const targetCode = deleteTarget.farmer_code;
                   startDelete(async () => {
                     const res = await deleteUserAction(userId);
                     if (res.success) {
-                      toast.success(res.message);
+                      setDeletedCodes((prev) => [...prev, targetCode]);
                       setDeleteTarget(null);
-                      window.location.reload();
+                      toast.success(res.message);
+                      void queryClient.invalidateQueries({
+                        queryKey: queryKeys.admin.farmersRoot,
+                      });
+                      router.refresh();
                     } else {
                       toast.error(res.message);
                     }

@@ -2,7 +2,8 @@
 
 import { Eye, Pencil, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, useTransition } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -50,9 +51,19 @@ export function UserTable({ result, filters, query, stats }: UserTableProps) {
   const { t, locale } = useTranslation();
   const isNe = locale === "ne";
   const toast = useToast();
+  const router = useRouter();
   const [selectedUserForStatus, setSelectedUserForStatus] = useState<AdminUserRow | null>(null);
   const [selectedUserForDelete, setSelectedUserForDelete] = useState<AdminUserRow | null>(null);
+  const [deletedIds, setDeletedIds] = useState<number[]>([]);
   const [deleting, startDelete] = useTransition();
+
+  const visibleRows = useMemo(
+    () =>
+      result.status === "ok"
+        ? result.rows.filter((r) => !deletedIds.includes(r.id))
+        : [],
+    [result, deletedIds],
+  );
 
   const columns: DataTableColumn<AdminUserRow>[] = [
     {
@@ -272,7 +283,7 @@ export function UserTable({ result, filters, query, stats }: UserTableProps) {
             <DataTable
               showDragHandle
               columns={columns}
-              rows={result.rows}
+              rows={visibleRows}
               rowKey={(row) => String(row.id)}
               caption={t("admin.users.title")}
               empty={<EmptyState compact title={t("admin.users.empty")} />}
@@ -294,7 +305,7 @@ export function UserTable({ result, filters, query, stats }: UserTableProps) {
           open={Boolean(selectedUserForStatus)}
           onClose={() => setSelectedUserForStatus(null)}
           onSuccess={() => {
-            window.location.reload();
+            router.refresh();
           }}
         />
       )}
@@ -323,9 +334,10 @@ export function UserTable({ result, filters, query, stats }: UserTableProps) {
                   startDelete(async () => {
                     const res = await deleteUserAction(target.id);
                     if (res.success) {
-                      toast.success(res.message);
+                      setDeletedIds((prev) => [...prev, target.id]);
                       setSelectedUserForDelete(null);
-                      window.location.reload();
+                      toast.success(res.message);
+                      router.refresh();
                     } else {
                       toast.error(res.message);
                     }
