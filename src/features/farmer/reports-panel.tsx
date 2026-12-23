@@ -23,6 +23,9 @@ export interface ReportModuleOption {
 }
 
 export const reportModuleOptions: readonly ReportModuleOption[] = [
+  { module: "farm_finance_pnl", ne: "फार्म नाफा-नोक्सान रिपोर्ट", en: "Farm Income, Expense & Profit/Loss", descNe: "आम्दानी, प्रत्यक्ष खर्च, सञ्चालन खर्च र खुद नाफा", descEn: "Income, direct expenses, operating costs, and net profit" },
+  { module: "animal_profitability", ne: "पशु-अनुसार नाफा-नोक्सान", en: "Animal Profitability Report", descNe: "प्रत्येक पशुको दूध आम्दानी, दाना खर्च र नाफा", descEn: "Per-animal milk income, feed cost, and net profit" },
+  { module: "cash_flow_balances", ne: "नगद प्रवाह र बाँकी हिसाब", en: "Cash Flow & Outstanding Balances", descNe: "नगद प्राप्त/भुक्तानी र लिन/तिर्न बाँकी रकम", descEn: "Cash inflows, outflows, receivables, and payables" },
   { module: "milk_production", ne: "दूध उत्पादन रिपोर्ट", en: "Milk Production", descNe: "बिहान र बेलुकाको दूध उत्पादन विवरण", descEn: "Morning & evening daily milk yields" },
   { module: "milk_sales", ne: "दूध बिक्री रिपोर्ट", en: "Milk Sales", descNe: "डेरी, व्यक्तिगत र सहकारी बिक्री तथा बाँकी रकम", descEn: "Dairy, Personal & Cooperative sales and balances" },
   { module: "feed_consumption", ne: "दाना उपभोग रिपोर्ट", en: "Feed Consumption", descNe: "फार्म र पशुको सम्पूर्ण दाना प्रयोग", descEn: "Complete farm and animal feeding records" },

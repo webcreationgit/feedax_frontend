@@ -59,6 +59,12 @@ export function FarmerFarmDetailView({
         back={{ href: "/farmer/farms", label: t("farmer.nav.farms") }}
         actions={
           <>
+            <Link
+              href={`/farmer/farms/${encodedFarm}?view=finance`}
+              className={buttonStyles({ variant: "secondary" })}
+            >
+              {locale === "ne" ? "आम्दानी–खर्च" : "Finances"}
+            </Link>
             {canEdit && (
               <Link
                 href={`/farmer/farms/${encodedFarm}/edit`}

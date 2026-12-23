@@ -28,6 +28,7 @@ describe("admin navigation", () => {
       "/admin/feed/catalog",
       "/admin/milk",
       "/admin/milk-sales",
+      "/admin/finance",
       "/admin/visits",
       "/admin/followups",
       "/admin/support",

@@ -38,22 +38,25 @@ export function AppHeader({
         className,
       )}
     >
-      <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
+      <div className="flex h-14 sm:h-16 items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-2">
           {showMenuButton && (
-            <IconButton label={menuLabel} onClick={onMenuClick} className="lg:hidden">
-              <Menu aria-hidden="true" />
-            </IconButton>
+            <div className="lg:hidden">
+              <IconButton label={menuLabel} onClick={onMenuClick}>
+                <Menu aria-hidden="true" />
+              </IconButton>
+            </div>
           )}
           {onToggleSidebar && sidebarToggleLabel && (
-            <IconButton
-              label={sidebarToggleLabel}
-              onClick={onToggleSidebar}
-              className="hidden lg:inline-flex"
-              aria-pressed={sidebarCollapsed}
-            >
-              <Menu aria-hidden="true" />
-            </IconButton>
+            <div className="hidden lg:inline-flex">
+              <IconButton
+                label={sidebarToggleLabel}
+                onClick={onToggleSidebar}
+                aria-pressed={sidebarCollapsed}
+              >
+                <Menu aria-hidden="true" />
+              </IconButton>
+            </div>
           )}
           {children}
         </div>

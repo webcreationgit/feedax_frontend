@@ -177,6 +177,13 @@ export const adminNavigation: readonly AdminNavigationSection[] = [
         permission: ["milk_sale.manage", "milk_sale.view"],
       },
       {
+        href: "/admin/finance",
+        labelKey: "admin.nav.finance",
+        description: "Monitor farm profitability and manage finance categories",
+        icon: "milk",
+        permission: ["finance.view", "finance.manage"],
+      },
+      {
         href: "/admin/visits",
         labelKey: "admin.nav.visits",
         description: "Record and review staff farm visits",

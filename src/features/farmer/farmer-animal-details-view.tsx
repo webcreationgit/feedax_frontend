@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TabStrip } from "@/components/ui/tabs";
@@ -83,6 +84,12 @@ export function FarmerAnimalDetailsView({
         </Link>
 
         <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/farmer/animals/${encodedAnimal}?view=finance`}
+            className={buttonStyles({ variant: "secondary", size: "sm" })}
+          >
+            {locale === "ne" ? "आम्दानी–खर्च" : "Finances"}
+          </Link>
           <Link
             href={`/farmer/animals/${encodedAnimal}/edit`}
             className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-bold text-ink transition-colors hover:bg-[#f8faf9]"

@@ -335,7 +335,7 @@ export function DashboardShell({
         "Platform maintenance mode is currently active.";
 
   return (
-    <div className="min-h-dvh bg-canvas">
+    <div className="min-h-dvh overflow-x-hidden bg-canvas">
       <aside
         className={`fixed inset-y-0 left-0 z-40 hidden border-r border-line transition-[width] duration-200 lg:block ${
           canCollapse && collapsed ? "w-20" : "w-64"
@@ -375,16 +375,11 @@ export function DashboardShell({
           actions={headerActions}
         >
           {isAdmin ? (
-            <>
-              <Breadcrumbs
-                items={breadcrumbItems}
-                label={t("header.breadcrumb")}
-                className="hidden sm:block"
-              />
-              <span className="truncate text-sm font-semibold text-ink sm:hidden">
-                {currentLabel}
-              </span>
-            </>
+            <Breadcrumbs
+              items={breadcrumbItems}
+              label={t("header.breadcrumb")}
+              className="hidden md:block"
+            />
           ) : isFarmer ? (
             <span className="truncate text-sm font-semibold text-ink">
               {locale === "ne" ? `नमस्ते, ${user.name}` : `Welcome, ${user.name}`}
@@ -398,7 +393,7 @@ export function DashboardShell({
 
         <main
           className={cn(
-            "mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8",
+            "mx-auto w-full max-w-[1400px] px-3 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8",
             isFarmer && "pb-24 lg:pb-8",
           )}
         >

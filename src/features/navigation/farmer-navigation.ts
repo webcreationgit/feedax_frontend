@@ -57,7 +57,7 @@ export const farmerNavigation: readonly FarmerNavigationSection[] = [
     items: [
       { href: "/farmer/milk", labelKey: "farmer.nav.milk", icon: "milk" },
       { href: "/farmer/milk-sales", labelKey: "farmer.nav.milkSales", icon: "milkSales" },
-      { href: "/farmer/feed", labelKey: "farmer.nav.feed", icon: "feed" },
+      { href: "/farmer/finance", labelKey: "farmer.nav.finance", icon: "milkSales" },
       { href: "/farmer/health", labelKey: "farmer.nav.health", icon: "health" },
       {
         href: "/farmer/reproduction",
@@ -66,6 +66,15 @@ export const farmerNavigation: readonly FarmerNavigationSection[] = [
       },
       { href: "/farmer/appointments", labelKey: "farmer.nav.appointments", icon: "visits" },
       { href: "/farmer/reports", labelKey: "farmer.nav.reports", icon: "reports" },
+    ],
+  },
+  {
+    titleKey: "farmer.nav.feedManagement",
+    items: [
+      { href: "/farmer/feed", labelKey: "farmer.nav.feed", icon: "feed" },
+      { href: "/farmer/feed/plans", labelKey: "farmer.nav.feedPlans", icon: "feed" },
+      { href: "/farmer/feed/records", labelKey: "farmer.nav.feedRecords", icon: "feed" },
+      { href: "/farmer/feed/purchases", labelKey: "farmer.nav.feedPurchases", icon: "feed" },
     ],
   },
   {
@@ -103,6 +112,10 @@ export const farmerBottomNavigation: readonly {
 
 /** Destinations offered by the mobile "More" sheet, in display order. */
 export const farmerMoreNavigation: readonly FarmerNavigationItem[] = [
+  { href: "/farmer/finance", labelKey: "farmer.nav.finance", icon: "milkSales" },
+  { href: "/farmer/feed/plans", labelKey: "farmer.nav.feedPlans", icon: "feed" },
+  { href: "/farmer/feed/records", labelKey: "farmer.nav.feedRecords", icon: "feed" },
+  { href: "/farmer/feed/purchases", labelKey: "farmer.nav.feedPurchases", icon: "feed" },
   { href: "/farmer/milk-sales", labelKey: "farmer.nav.milkSales", icon: "milkSales" },
   { href: "/farmer/health", labelKey: "farmer.nav.health", icon: "health" },
   { href: "/farmer/appointments", labelKey: "farmer.nav.appointments", icon: "visits" },
