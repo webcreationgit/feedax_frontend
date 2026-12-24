@@ -14,7 +14,8 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
@@ -23,7 +24,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { TabStrip } from "@/components/ui/tabs";
 import { useTranslation } from "@/hooks/use-translation";
-import { formatBusinessDate, formatCurrency, formatNumber } from "@/lib/i18n/format";
+import { formatBusinessDate, formatBusinessMonth, formatCurrency, formatNumber } from "@/lib/i18n/format";
+import { updateMilkSalePaymentAction } from "@/features/farmer/feedback-actions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 
 export interface MilkSaleFarmOption {
   farm_code: string;
@@ -42,18 +47,28 @@ export interface MilkSaleRow {
   net_amount: number;
   received_amount: number;
   payment_status: string;
+  currency?: string | null;
 }
 
 export interface MilkSalesSummaryData {
   totals: {
     records: number;
     quantity: number;
-    total_amount: number;
-    deductions: number;
+    total_amount: number | null;
+    deductions: number | null;
+    net_amount: number | null;
+    received_amount: number | null;
+    outstanding_amount: number | null;
+    currency?: string | null;
+  };
+  totals_by_currency?: Array<{
+    currency: string;
+    records: number;
+    quantity: number;
     net_amount: number;
     received_amount: number;
     outstanding_amount: number;
-  };
+  }>;
   summaries: {
     daily: Array<{ key: string; records: number; quantity: number; net_amount: number; outstanding_amount: number }>;
     weekly: Array<{ key: string; records: number; quantity: number; net_amount: number }>;
@@ -105,7 +120,25 @@ export function MilkSalesView({
 }) {
   const { locale } = useTranslation();
   const isNe = locale === "ne";
+  const toast = useToast();
   const [summaryTab, setSummaryTab] = useState<keyof MilkSalesSummaryData["summaries"]>("daily");
+  const router = useRouter();
+  const [payingId, setPayingId] = useState<number | null>(null);
+  const [payAmount, setPayAmount] = useState("");
+  const [payPending, startPay] = useTransition();
+  const mixedCurrencies = (summary.totals_by_currency?.length ?? 0) > 1;
+  const money = (amount: number | null | undefined, currency = currencyCode) =>
+    amount == null ? (isNe ? "देश छान्नुहोस्" : "Select a country") : formatCurrency(amount, locale, currency);
+
+  async function savePayment(saleId: number) {
+    const result = await updateMilkSalePaymentAction(saleId, Number(payAmount) || 0);
+    if (result.success) {
+      toast.success(result.message);
+      router.refresh();
+    } else {
+      toast.error(result.message);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -138,19 +171,31 @@ export function MilkSalesView({
           },
           {
             label: isNe ? "खुद बिक्री रकम" : "Net Sales Amount",
-            value: formatCurrency(summary.totals.net_amount, locale, currencyCode),
+            value: mixedCurrencies
+              ? (summary.totals_by_currency ?? [])
+                  .map((row) => formatCurrency(row.net_amount, locale, row.currency))
+                  .join(" · ")
+              : money(summary.totals.net_amount, summary.totals.currency ?? currencyCode),
             Icon: Banknote,
             tone: "bg-info-50 text-info-700",
           },
           {
             label: isNe ? "प्राप्त रकम" : "Amount Received",
-            value: formatCurrency(summary.totals.received_amount, locale, currencyCode),
+            value: mixedCurrencies
+              ? (summary.totals_by_currency ?? [])
+                  .map((row) => formatCurrency(row.received_amount, locale, row.currency))
+                  .join(" · ")
+              : money(summary.totals.received_amount, summary.totals.currency ?? currencyCode),
             Icon: Wallet,
             tone: "bg-emerald-50 text-emerald-700",
           },
           {
             label: isNe ? "उठाउन बाँकी" : "Outstanding Balance",
-            value: formatCurrency(summary.totals.outstanding_amount, locale, currencyCode),
+            value: mixedCurrencies
+              ? (summary.totals_by_currency ?? [])
+                  .map((row) => formatCurrency(row.outstanding_amount, locale, row.currency))
+                  .join(" · ")
+              : money(summary.totals.outstanding_amount, summary.totals.currency ?? currencyCode),
             Icon: AlertCircle,
             tone: "bg-warning-50 text-warning-700",
           },
@@ -201,12 +246,20 @@ export function MilkSalesView({
                 summary.summaries[summaryTab].map((row) => (
                   <tr key={row.key} className="border-b border-line/60">
                     <td className="py-2 pr-3 font-medium text-ink">
-                      {summaryTab === "by_category" ? categoryLabel(row.key, isNe) : row.key}
+                      {summaryTab === "by_category"
+                        ? categoryLabel(row.key, isNe)
+                        : /^\d{4}-\d{2}-\d{2}$/.test(row.key)
+                          ? formatBusinessDate(row.key, locale)
+                          : /^\d{4}-\d{2}$/.test(row.key)
+                            ? formatBusinessMonth(row.key, locale)
+                            : row.key}
                     </td>
                     <td className="py-2 pr-3">{formatNumber(row.records, locale)}</td>
                     <td className="py-2 pr-3">{formatNumber(row.quantity, locale)}</td>
                     <td className="py-2 font-semibold text-ink">
-                      {formatCurrency(row.net_amount, locale, currencyCode)}
+                      {mixedCurrencies
+                        ? "—"
+                        : formatCurrency(row.net_amount, locale, summary.totals.currency ?? currencyCode)}
                     </td>
                   </tr>
                 ))
@@ -268,12 +321,38 @@ export function MilkSalesView({
                       </div>
                       <Badge tone={badge.tone}>{badge.label}</Badge>
                     </div>
+                    {!readOnly && row.payment_status !== "paid" && (
+                      <div className="flex items-center gap-2 pt-1">
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={payingId === row.id ? payAmount : ""}
+                          onChange={(e) => {
+                            setPayingId(row.id);
+                            setPayAmount(e.target.value);
+                          }}
+                          placeholder={isNe ? "प्राप्त रकम" : "Received amount"}
+                        />
+                        <Button
+                          size="sm"
+                          loading={payPending && payingId === row.id}
+                          onClick={() =>
+                            startPay(async () => {
+                              await savePayment(row.id);
+                            })
+                          }
+                        >
+                          {isNe ? "भुक्तानी" : "Update payment"}
+                        </Button>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between pt-1 text-sm">
                       <span className="text-muted">
                         {formatNumber(row.quantity, locale)} L × {formatNumber(row.rate_per_litre, locale)}
                       </span>
                       <span className="font-extrabold text-ink">
-                        {formatCurrency(row.net_amount, locale, currencyCode)}
+                        {formatCurrency(row.net_amount, locale, row.currency ?? currencyCode)}
                       </span>
                     </div>
                   </div>
@@ -309,10 +388,38 @@ export function MilkSalesView({
                         <td className="px-4 py-2.5">{formatNumber(row.quantity, locale)}</td>
                         <td className="px-4 py-2.5">{formatNumber(row.rate_per_litre, locale)}</td>
                         <td className="px-4 py-2.5 font-semibold text-ink">
-                          {formatCurrency(row.net_amount, locale, currencyCode)}
+                          {formatCurrency(row.net_amount, locale, row.currency ?? currencyCode)}
                         </td>
                         <td className="px-4 py-2.5">
-                          <Badge tone={badge.tone}>{badge.label}</Badge>
+                          <div className="flex flex-col gap-1">
+                            <Badge tone={badge.tone}>{badge.label}</Badge>
+                            {!readOnly && row.payment_status !== "paid" && (
+                              <div className="flex items-center gap-1">
+                                <Input
+                                  className="h-8 w-24"
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={payingId === row.id ? payAmount : ""}
+                                  onChange={(e) => {
+                                    setPayingId(row.id);
+                                    setPayAmount(e.target.value);
+                                  }}
+                                />
+                                <Button
+                                  size="sm"
+                                  loading={payPending && payingId === row.id}
+                                  onClick={() =>
+                                    startPay(async () => {
+                                      await savePayment(row.id);
+                                    })
+                                  }
+                                >
+                                  {isNe ? "अद्यावधिक" : "Update"}
+                                </Button>
+                              </div>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );

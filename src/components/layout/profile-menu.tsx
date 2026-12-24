@@ -12,13 +12,21 @@ interface ProfileMenuProps {
   name: string;
   /** Self-service profile page, when the shell has one. */
   profileHref?: string;
+  /** Account settings page. Farmers open this from the profile menu. */
+  settingsHref?: string;
+  settingsLabel?: string;
 }
 
 /**
- * Administrator account menu. Profile and account settings stay disabled until
- * those self-service pages exist; the menu does not link to unfinished routes.
+ * Account menu. Admin settings stay disabled until that self-service page
+ * exists; the farmer shell links Settings to the farmer account page.
  */
-export function ProfileMenu({ name, profileHref }: ProfileMenuProps) {
+export function ProfileMenu({
+  name,
+  profileHref,
+  settingsHref,
+  settingsLabel,
+}: ProfileMenuProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const { logout, pending, failed } = useLogout();
@@ -35,11 +43,17 @@ export function ProfileMenu({ name, profileHref }: ProfileMenuProps) {
           icon: <UserRound aria-hidden="true" />,
           disabled: true,
         },
-    {
-      label: t("header.accountSettings"),
-      icon: <Settings aria-hidden="true" />,
-      disabled: true,
-    },
+    settingsHref
+      ? {
+          label: settingsLabel ?? t("header.accountSettings"),
+          icon: <Settings aria-hidden="true" />,
+          onSelect: () => router.push(settingsHref),
+        }
+      : {
+          label: t("header.accountSettings"),
+          icon: <Settings aria-hidden="true" />,
+          disabled: true,
+        },
     { separator: true },
     {
       label: t("auth.logout"),

@@ -6,6 +6,7 @@ import type {
 } from "@/features/admin/animals/types";
 import { queryString } from "@/features/admin/data";
 import type { AdminListResult } from "@/features/admin/types";
+import { withAdminCountryQuery } from "@/lib/admin-country";
 import { callLaravel, LaravelError } from "@/lib/auth/backend";
 import { getSessionToken } from "@/lib/auth/session";
 
@@ -86,7 +87,7 @@ async function loadOverview<T>(path: string): Promise<FarmerOverviewResult<T>> {
   if (!token) return { status: "forbidden" };
 
   try {
-    const { data, meta } = await callLaravel<T>(path, { token });
+    const { data, meta } = await callLaravel<T>(await withAdminCountryQuery(path), { token });
 
     if (data === null || typeof data !== "object" || Array.isArray(data)) {
       return { status: "unavailable" };
@@ -147,7 +148,61 @@ export async function loadVaccinationOverview(filters: {
 
   try {
     const { data, meta } = await callLaravel<FarmerVaccination[]>(
-      `/vaccinations?${query}`,
+      await withAdminCountryQuery(`/vaccinations?${query}`),
+      { token },
+    );
+    const rows = Array.isArray(data) ? data : [];
+    return {
+      status: "ok",
+      rows,
+      total: meta?.total ?? rows.length,
+      page: meta?.current_page ?? 1,
+      lastPage: meta?.last_page ?? 1,
+    };
+  } catch (error) {
+    if (error instanceof LaravelError && error.status === 403) {
+      return { status: "forbidden" };
+    }
+    return { status: "unavailable" };
+  }
+}
+
+export interface FarmerDeworming {
+  id: number;
+  product_name: string;
+  administered_on: string | null;
+  dose_quantity: number | null;
+  dose_unit: string | null;
+  administered_by: string | null;
+  next_due_date: string | null;
+  deworming_status: string | null;
+  animal_code: string | null;
+  animal_name: string | null;
+  notes: string | null;
+}
+
+export async function loadDewormingOverview(filters: {
+  status?: string;
+  farmerCode?: string;
+  farmCode?: string;
+  animalCode?: string;
+  page?: number;
+}): Promise<AdminListResult<FarmerDeworming>> {
+  const token = await getSessionToken();
+  if (!token) return { status: "forbidden" };
+
+  const query = queryString({
+    status: filters.status,
+    farmer_code: filters.farmerCode,
+    farm_code: filters.farmCode,
+    animal_code: filters.animalCode,
+    page: filters.page ?? 1,
+    per_page: 20,
+  });
+
+  try {
+    const { data, meta } = await callLaravel<FarmerDeworming[]>(
+      await withAdminCountryQuery(`/dewormings?${query}`),
       { token },
     );
     const rows = Array.isArray(data) ? data : [];

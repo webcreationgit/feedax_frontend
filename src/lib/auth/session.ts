@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { cache } from "react";
 
 import { callLaravel, LaravelError, toAuthUser, type LaravelUser } from "./backend";
@@ -30,6 +31,7 @@ export function invalidateSessionMemo(token?: string | null): void {
 
 /** Server-only access to the session token for authenticated data reads. */
 export async function getSessionToken(): Promise<string | null> {
+  await connection();
   return (await cookies()).get(SESSION_COOKIE_NAME)?.value ?? null;
 }
 
@@ -39,6 +41,7 @@ export async function getSessionToken(): Promise<string | null> {
  * page's own Laravel data call (which Laravel authorizes independently).
  */
 export const getSession = cache(async (): Promise<SessionLookup> => {
+  await connection();
   const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
 
   if (!token) return { status: "anonymous" };

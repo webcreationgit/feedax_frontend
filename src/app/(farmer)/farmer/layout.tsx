@@ -6,7 +6,6 @@ import { PreferredLocaleSync } from "@/components/common/preferred-locale-sync";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { loadHeaderNotifications } from "@/features/admin/notifications";
 import { loadDisplaySettings } from "@/features/admin/settings/data";
-import { loadFarmerProfile } from "@/features/farmer/data";
 import { loadRegistrationStatus } from "@/features/registration/data";
 import { requireRole } from "@/lib/auth/session";
 
@@ -33,23 +32,15 @@ async function requireApprovedFarmer() {
 }
 
 export default async function FarmerLayout({ children }: { children: ReactNode }) {
-  const [user, profile, displaySettings] = await Promise.all([
+  const [user, displaySettings] = await Promise.all([
     requireApprovedFarmer(),
-    loadFarmerProfile(),
     loadDisplaySettings(),
   ]);
-
-  const farmerPhotoSrc =
-    profile?.has_photo && profile.farmer_code
-      ? `/api/photos/farmers/${encodeURIComponent(profile.farmer_code)}`
-      : null;
 
   return (
     <DashboardShell
       role="farmer"
       user={user}
-      farmerCode={profile?.farmer_code}
-      farmerPhotoSrc={farmerPhotoSrc}
       headerNotifications={loadHeaderNotifications()}
       displaySettings={displaySettings}
     >

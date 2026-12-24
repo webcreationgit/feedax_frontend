@@ -42,10 +42,57 @@ export const isActiveRoute = (pathname: string, href: string): boolean => {
   return pathname.startsWith(`${href}/`);
 };
 
+/** Create routes that belong to a list page rather than a sibling prefix. */
+const NAV_PATH_ALIASES: Record<string, string> = {
+  "/farmer/feed": "/farmer/feed/records",
+  "/farmer/feed/create": "/farmer/feed/records",
+};
+
+export function canonicalizeNavPath(pathname: string): string {
+  return NAV_PATH_ALIASES[pathname] ?? pathname;
+}
+
+export function collectNavHrefs(sections: readonly SidebarNavSection[]): string[] {
+  return sections.flatMap((section) =>
+    section.items.flatMap((item) => [
+      ...(item.href ? [item.href] : []),
+      ...(item.children ?? []).flatMap((child) => (child.href ? [child.href] : [])),
+    ]),
+  );
+}
+
+/** Prefer the longest matching nav href so sibling prefixes do not stay highlighted. */
+export function isBestActiveRoute(
+  pathname: string,
+  href: string,
+  hrefs: readonly string[],
+): boolean {
+  const path = canonicalizeNavPath(pathname);
+  if (!isActiveRoute(path, href)) return false;
+
+  return !hrefs.some(
+    (other) =>
+      other !== href && other.length > href.length && isActiveRoute(path, other),
+  );
+}
+
 const itemBaseStyles =
   "relative flex items-center gap-3 px-4 h-10 min-h-[40px] text-[14px] font-normal leading-[40px] font-['Nunito',sans-serif] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40 [&_svg]:size-4 [&_svg]:shrink-0";
 
-function activeStyles(isActive: boolean) {
+const farmerItemBaseStyles =
+  "relative mx-2 flex h-10 min-h-[40px] items-center gap-3 rounded-xl px-3 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 [&_svg]:size-4 [&_svg]:shrink-0";
+
+function itemStyles(variant: "default" | "farmer") {
+  return variant === "farmer" ? farmerItemBaseStyles : itemBaseStyles;
+}
+
+function activeStyles(isActive: boolean, variant: "default" | "farmer" = "default") {
+  if (variant === "farmer") {
+    return isActive
+      ? "bg-brand-700 text-white shadow-sm"
+      : "text-ink hover:bg-white hover:text-brand-800";
+  }
+
   return isActive
     ? "bg-brand-50 text-brand-600 font-medium before:absolute before:left-0 before:top-0 before:bottom-0 before:w-1 before:bg-brand-600"
     : "text-ink hover:bg-canvas hover:text-ink";
@@ -54,8 +101,10 @@ function activeStyles(isActive: boolean) {
 interface SidebarGroupProps {
   item: SidebarNavItem;
   pathname: string;
+  navHrefs: readonly string[];
   onNavigate?: () => void;
   collapsed?: boolean;
+  variant?: "default" | "farmer";
   /** Only one group may be expanded at a time; the parent owns that state. */
   open: boolean;
   onToggle: () => void;
@@ -64,15 +113,19 @@ interface SidebarGroupProps {
 function SidebarGroup({
   item,
   pathname,
+  navHrefs,
   onNavigate,
   collapsed = false,
+  variant = "default",
   open,
   onToggle,
 }: SidebarGroupProps) {
   const children = item.children ?? [];
   const activeHref = children.reduce<string | undefined>((best, child) => {
     const href = child.href;
-    return href && href.length > (best?.length ?? 0) && isActiveRoute(pathname, href)
+    return href &&
+      href.length > (best?.length ?? 0) &&
+      isBestActiveRoute(pathname, href, navHrefs)
       ? href
       : best;
   }, undefined);
@@ -89,12 +142,16 @@ function SidebarGroup({
           onClick={onToggle}
           aria-expanded={open}
           className={cn(
-            itemBaseStyles,
+            itemStyles(variant),
             "w-full justify-between",
             collapsed && "justify-center px-2",
-            open || activeHref
-              ? "text-ink font-medium"
-              : "text-ink hover:bg-canvas hover:text-ink",
+            variant === "farmer"
+              ? open || activeHref
+                ? "bg-white text-brand-800 shadow-sm"
+                : "text-ink hover:bg-white"
+              : open || activeHref
+                ? "text-ink font-medium"
+                : "text-ink hover:bg-canvas hover:text-ink",
           )}
         >
           <span className="flex min-w-0 items-center gap-3">
@@ -130,10 +187,16 @@ function SidebarGroup({
                       onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "relative flex w-full items-center gap-2 pl-7 pr-3 h-10 min-h-[40px] text-[14px] font-normal leading-[40px] font-['Nunito',sans-serif] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40",
+                        variant === "farmer"
+                          ? "relative mx-2 flex h-9 items-center gap-2 rounded-lg pl-8 pr-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                          : "relative flex w-full items-center gap-2 pl-7 pr-3 h-10 min-h-[40px] text-[14px] font-normal leading-[40px] font-['Nunito',sans-serif] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40",
                         active
-                          ? "bg-brand-50 text-brand-600 font-medium before:absolute before:left-0 before:top-0 before:bottom-0 before:w-1 before:bg-brand-600"
-                          : "text-ink hover:bg-emerald-50/40 hover:text-ink",
+                          ? variant === "farmer"
+                            ? "bg-brand-700 text-white"
+                            : "bg-brand-50 text-brand-600 font-medium before:absolute before:left-0 before:top-0 before:bottom-0 before:w-1 before:bg-brand-600"
+                          : variant === "farmer"
+                            ? "text-ink hover:bg-white"
+                            : "text-ink hover:bg-emerald-50/40 hover:text-ink",
                       )}
                     >
                       <span
@@ -171,6 +234,7 @@ interface SidebarNavProps {
   /** Desktop icon-only mode; the mobile drawer always remains expanded. */
   collapsed?: boolean;
   className?: string;
+  variant?: "default" | "farmer";
 }
 
 export function SidebarNav({
@@ -178,8 +242,10 @@ export function SidebarNav({
   onNavigate,
   collapsed = false,
   className,
+  variant = "default",
 }: SidebarNavProps) {
   const pathname = usePathname();
+  const navHrefs = collectNavHrefs(sections);
 
   /** Label of the group holding the current route, so it opens by default. */
   const activeGroupLabel =
@@ -187,7 +253,7 @@ export function SidebarNav({
       .flatMap((section) => section.items)
       .find((item) =>
         (item.children ?? []).some(
-          (child) => child.href && isActiveRoute(pathname, child.href),
+          (child) => child.href && isBestActiveRoute(pathname, child.href, navHrefs),
         ),
       )?.label ?? null;
 
@@ -208,7 +274,12 @@ export function SidebarNav({
       {sections.map((section, sectionIndex) => (
         <div key={section.title ?? `section-${sectionIndex}`}>
           {section.title && !collapsed && (
-            <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted font-['Nunito',sans-serif]">
+            <p
+              className={cn(
+                "mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted",
+                variant === "farmer" ? "px-5" : "px-3 font-['Nunito',sans-serif]",
+              )}
+            >
               {section.title}
             </p>
           )}
@@ -222,8 +293,10 @@ export function SidebarNav({
                   key={item.label}
                   item={item}
                   pathname={pathname}
+                  navHrefs={navHrefs}
                   onNavigate={onNavigate}
                   collapsed={collapsed}
+                  variant={variant}
                   open={openLabel === item.label}
                   onToggle={() =>
                     setChosenGroup({
@@ -244,7 +317,7 @@ export function SidebarNav({
                         type="button"
                         onClick={item.onSelect}
                         className={cn(
-                          itemBaseStyles,
+                          itemStyles(variant),
                           "w-full text-left text-ink hover:bg-canvas hover:text-ink",
                           collapsed && "justify-center px-2",
                         )}
@@ -265,12 +338,12 @@ export function SidebarNav({
                         href={item.href}
                         onClick={onNavigate}
                         aria-current={
-                          isActiveRoute(pathname, item.href) ? "page" : undefined
+                          isBestActiveRoute(pathname, item.href, navHrefs) ? "page" : undefined
                         }
                         className={cn(
-                          itemBaseStyles,
+                          itemStyles(variant),
                           "w-full",
-                          activeStyles(isActiveRoute(pathname, item.href)),
+                          activeStyles(isBestActiveRoute(pathname, item.href, navHrefs), variant),
                           collapsed && "justify-center px-2",
                         )}
                       >
@@ -289,7 +362,7 @@ export function SidebarNav({
                           : undefined
                       }
                       className={cn(
-                        itemBaseStyles,
+                        itemStyles(variant),
                         "cursor-not-allowed text-muted opacity-60",
                         collapsed && "justify-center px-2",
                       )}

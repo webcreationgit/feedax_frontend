@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { callLaravel, LaravelError } from "@/lib/auth/backend";
 import { getSessionToken } from "@/lib/auth/session";
-import { normalizeNepalMobile } from "@/lib/nepal-mobile";
+import { normalizeCountryMobile } from "@/lib/country-mobile";
 
 import type { ActionResponse, AdminUserDetail } from "./types";
 
@@ -23,7 +23,8 @@ export async function createUserAction(
 
   const name = String(formData.get("name") ?? "").trim();
   const mobileRaw = String(formData.get("mobile") ?? "").trim();
-  const normalizedMobile = normalizeNepalMobile(mobileRaw);
+  const callingCode = String(formData.get("calling_code") ?? "+977").trim() || "+977";
+  const normalizedMobile = normalizeCountryMobile(mobileRaw, callingCode);
   const emailRaw = String(formData.get("email") ?? "").trim();
   const email = emailRaw.length > 0 ? emailRaw : undefined;
   const passwordRaw = String(formData.get("password") ?? "");
@@ -42,7 +43,11 @@ export async function createUserAction(
   if (!mobileRaw) {
     errors.mobile = ["Mobile number is required."];
   } else if (!normalizedMobile) {
-    errors.mobile = ["Enter a valid 10-digit Nepal mobile number (e.g. 9812345678)."];
+    errors.mobile = [
+      callingCode === "+91"
+        ? "Enter a valid 10-digit India mobile number (e.g. 9876543210)."
+        : "Enter a valid 10-digit Nepal mobile number (e.g. 9812345678).",
+    ];
   }
 
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {

@@ -27,7 +27,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useTranslation } from "@/hooks/use-translation";
-import { formatBusinessDate, formatCurrency, formatNumber } from "@/lib/i18n/format";
+import { formatBusinessDate, formatCurrency, formatEmbeddedBusinessDates, formatNumber } from "@/lib/i18n/format";
 
 export interface FarmerDashboardData {
   farmer?: {
@@ -55,6 +55,21 @@ export interface FarmerDashboardData {
   today_sales: { quantity: number; amount: number };
   month_sales: { quantity: number; amount: number; outstanding: number };
   active_feed_records: number;
+  today_feeding?: {
+    pending: number;
+    confirmed: number;
+    skipped: number;
+    total: number;
+  };
+  month_finance?: {
+    income: number;
+    expenses: number;
+    profit: number;
+    outstanding_receivables: number;
+    outstanding_payables: number;
+    has_unpriced_costs: boolean;
+    currency: string;
+  };
   upcoming_vaccinations: number;
   upcoming_vaccination_items?: Array<{
     id: number;
@@ -98,6 +113,11 @@ export interface FarmerDashboardData {
     date: string | null;
     label: string | null;
     detail: string;
+    session?: string | null;
+    quantity?: number;
+    category?: string | null;
+    amount?: number;
+    currency?: string;
   }>;
   notifications: Array<{
     id: number;
@@ -106,6 +126,50 @@ export interface FarmerDashboardData {
     created_at: string | null;
     read_at: string | null;
   }>;
+}
+
+function recentActivityLabel(
+  item: FarmerDashboardData["recent_activity"][number],
+  isNe: boolean,
+) {
+  if (item.type === "milk_sale") {
+    const cat = item.category || item.label;
+    if (cat === "dairy") return isNe ? "डेरी" : "Dairy";
+    if (cat === "personal") return isNe ? "व्यक्तिगत" : "Personal";
+    if (cat === "cooperative") return isNe ? "सहकारी" : "Cooperative";
+  }
+  return item.label ?? "—";
+}
+
+function recentActivityDetail(
+  item: FarmerDashboardData["recent_activity"][number],
+  isNe: boolean,
+  locale: "ne" | "en",
+) {
+  if (item.type === "milk") {
+    const session =
+      item.session === "morning"
+        ? isNe
+          ? "बिहान"
+          : "Morning"
+        : item.session === "evening"
+          ? isNe
+            ? "बेलुका"
+            : "Evening"
+          : item.session === "afternoon"
+            ? isNe
+              ? "दिउँसो"
+              : "Afternoon"
+            : item.session;
+    const qty = formatNumber(item.quantity ?? 0, locale);
+    return session ? `${qty} L (${session})` : `${qty} L`;
+  }
+  if (item.type === "milk_sale") {
+    const qty = formatNumber(item.quantity ?? 0, locale);
+    const amount = formatCurrency(item.amount ?? 0, locale, item.currency || "NPR");
+    return `${qty} L · ${amount}`;
+  }
+  return item.detail;
 }
 
 function appointmentStatusBadge(status: string, isNe: boolean) {
@@ -171,7 +235,7 @@ export function FarmerDashboardView({ data }: { data: FarmerDashboardData | null
     },
     {
       href: "/farmer/health/create?type=supplement",
-      label: isNe ? "सप्लिमेन्ट थप्नुहोस्" : "Add Supplement",
+      label: isNe ? "पूरक आहार थप्नुहोस्" : "Add Supplement",
       sub: isNe ? "पोषण र भिटामिन" : "Minerals & supplements",
       icon: Pill,
       primary: false,
@@ -195,6 +259,20 @@ export function FarmerDashboardView({ data }: { data: FarmerDashboardData | null
       label: isNe ? "डाक्टर समय लिनुहोस्" : "Book Doctor",
       sub: isNe ? "पशु चिकित्सक परामर्श" : "Vet consultation",
       icon: Stethoscope,
+      primary: false,
+    },
+    {
+      href: "/farmer/finance/income",
+      label: isNe ? "आम्दानी थप्नुहोस्" : "Add Income",
+      sub: isNe ? "दूध बाहेक अन्य आम्दानी" : "Other farm income",
+      icon: Banknote,
+      primary: false,
+    },
+    {
+      href: "/farmer/finance/expenses",
+      label: isNe ? "खर्च थप्नुहोस्" : "Add Expense",
+      sub: isNe ? "सञ्चालन र अन्य खर्च" : "Operating and other costs",
+      icon: CreditCard,
       primary: false,
     },
     {
@@ -337,6 +415,24 @@ export function FarmerDashboardView({ data }: { data: FarmerDashboardData | null
         </h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Link
+            href="/farmer/feed/records"
+            className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand-500"
+          >
+            <div className="flex items-center justify-between text-muted">
+              <span className="text-xs font-semibold">{isNe ? "आजको दाना सारांश" : "Today's feeding summary"}</span>
+              <Wheat className="size-4 text-brand-600" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-xl font-extrabold text-ink">
+              {formatNumber(data.today_feeding?.confirmed ?? 0, locale)}
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              {isNe ? "अनुमानित/अभिलेख भएको सत्र" : "assumed or recorded sessions"}
+              {" · "}
+              {formatNumber(data.today_feeding?.skipped ?? 0, locale)} {isNe ? "छोडिएको" : "skipped"}
+            </p>
+          </Link>
+
+          <Link
             href="/farmer/milk"
             className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand-500"
           >
@@ -416,6 +512,65 @@ export function FarmerDashboardView({ data }: { data: FarmerDashboardData | null
             <p className="mt-1 text-xs text-muted">
               {formatNumber(data.upcoming_vaccinations, locale)} {isNe ? "खोप" : "vaccines"} ·{" "}
               {formatNumber(reproItems.length, locale)} {isNe ? "ब्याउने" : "calving"}
+            </p>
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Link
+            href="/farmer/finance"
+            className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand-500"
+          >
+            <div className="flex items-center justify-between text-muted">
+              <span className="text-xs font-semibold">{isNe ? "यस महिनाको आम्दानी" : "Month Income"}</span>
+              <Banknote className="size-4 text-brand-600" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-xl font-extrabold text-ink">
+              {formatCurrency(data.month_finance?.income ?? 0, locale, currency)}
+            </p>
+          </Link>
+          <Link
+            href="/farmer/finance"
+            className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand-500"
+          >
+            <div className="flex items-center justify-between text-muted">
+              <span className="text-xs font-semibold">{isNe ? "यस महिनाको खर्च" : "Month Expenses"}</span>
+              <CreditCard className="size-4 text-brand-600" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-xl font-extrabold text-ink">
+              {formatCurrency(data.month_finance?.expenses ?? 0, locale, currency)}
+            </p>
+            {data.month_finance?.has_unpriced_costs ? (
+              <p className="mt-1 text-xs text-warning-700">
+                {isNe ? "केही लागत उपलब्ध छैन" : "Some costs unavailable"}
+              </p>
+            ) : null}
+          </Link>
+          <Link
+            href="/farmer/finance/profit-loss"
+            className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand-500"
+          >
+            <div className="flex items-center justify-between text-muted">
+              <span className="text-xs font-semibold">{isNe ? "नाफा / घाटा" : "Profit / Loss"}</span>
+              <Warehouse className="size-4 text-brand-600" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-xl font-extrabold text-ink">
+              {formatCurrency(data.month_finance?.profit ?? 0, locale, currency)}
+            </p>
+          </Link>
+          <Link
+            href="/farmer/finance"
+            className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand-500"
+          >
+            <div className="flex items-center justify-between text-muted">
+              <span className="text-xs font-semibold">{isNe ? "उठाउन बाँकी" : "Outstanding"}</span>
+              <Banknote className="size-4 text-brand-600" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-xl font-extrabold text-ink">
+              {formatCurrency(data.month_finance?.outstanding_receivables ?? 0, locale, currency)}
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              {isNe ? "तिर्न बाँकी:" : "Payable:"}{" "}
+              {formatCurrency(data.month_finance?.outstanding_payables ?? 0, locale, currency)}
             </p>
           </Link>
         </div>
@@ -635,8 +790,8 @@ export function FarmerDashboardView({ data }: { data: FarmerDashboardData | null
                   className="flex items-start justify-between gap-2 py-2 first:pt-0 last:pb-0"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-semibold text-ink">{item.label ?? "—"}</p>
-                    <p className="text-xs text-muted">{item.detail}</p>
+                    <p className="truncate font-semibold text-ink">{recentActivityLabel(item, isNe)}</p>
+                    <p className="text-xs text-muted">{recentActivityDetail(item, isNe, locale)}</p>
                   </div>
                   <span className="shrink-0 text-xs text-muted">
                     {item.date ? formatBusinessDate(item.date, locale) : ""}
@@ -678,8 +833,16 @@ export function FarmerDashboardView({ data }: { data: FarmerDashboardData | null
                     note.read_at ? "border-line bg-surface" : "border-brand-200 bg-brand-50/40"
                   }`}
                 >
-                  <p className="font-semibold text-ink">{note.title}</p>
-                  <p className="mt-0.5 line-clamp-2 text-xs text-muted">{note.message}</p>
+                  <p className="font-semibold text-ink">
+                    {note.title || (isNe ? "सूचना" : "Notification")}
+                  </p>
+                  <p className="mt-0.5 line-clamp-2 text-xs text-muted">
+                    {note.message
+                      ? formatEmbeddedBusinessDates(note.message, locale)
+                      : isNe
+                        ? "विवरण उपलब्ध छैन।"
+                        : "Details unavailable."}
+                  </p>
                 </li>
               ))}
             </ul>

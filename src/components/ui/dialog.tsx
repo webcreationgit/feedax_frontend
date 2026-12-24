@@ -90,7 +90,7 @@ export function Dialog({
           ? "m-0 mr-auto h-dvh max-h-dvh w-72 max-w-[85vw] rounded-none rounded-r-xl"
           : isBottomSheet
             ? "m-0 mt-auto h-auto max-h-[85dvh] w-full max-w-none rounded-none rounded-t-2xl"
-            : cn("m-auto w-[calc(100%-2rem)] rounded-xl", sizeStyles[size]),
+            : cn("m-auto w-[calc(100%-2rem)] rounded-[var(--radius-dialog)]", sizeStyles[size]),
         className,
       )}
     >

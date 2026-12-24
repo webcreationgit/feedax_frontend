@@ -15,9 +15,13 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import {
+  createBulkClinicalAction,
+  createDewormingAction,
   createHealthFromOverviewAction,
   createVaccinationFromOverviewAction,
 } from "@/features/admin/animals/actions";
+import { InlineFeedProductPicker, type SelectedFeedProduct } from "@/features/finance/feed-product-selector";
+import type { AdminFeedCategory } from "@/features/admin/feed/types";
 import type { AdminVaccinationSchedule } from "@/features/admin/animals/types";
 import type {
   AdminFeedProduct,
@@ -33,7 +37,7 @@ import {
 } from "@/features/farmer/labels";
 import { useTranslation } from "@/hooks/use-translation";
 
-export type HealthCreateMode = "health" | "supplement" | "vaccination";
+export type HealthCreateMode = "health" | "supplement" | "vaccination" | "deworming";
 
 const healthCategories = [
   "illness",
@@ -64,6 +68,7 @@ export function FarmerHealthCreateView({
   pickerOptions,
   schedules,
   supplementProducts,
+  supplementCategories = [],
   measurementUnits,
   initialMode = "health",
   initialFarmCode = "",
@@ -72,6 +77,7 @@ export function FarmerHealthCreateView({
   pickerOptions: LivestockPickerOptions;
   schedules: AdminVaccinationSchedule[];
   supplementProducts: AdminFeedProduct[];
+  supplementCategories?: AdminFeedCategory[];
   measurementUnits: AdminMeasurementUnit[];
   initialMode?: HealthCreateMode;
   initialFarmCode?: string;
@@ -93,6 +99,10 @@ export function FarmerHealthCreateView({
       "");
   const [formAnimalCode, setFormAnimalCode] =
     useState<string>(initialAnimalCode);
+  const [bulkCodes, setBulkCodes] = useState<string[]>(
+    initialAnimalCode ? [initialAnimalCode] : [],
+  );
+  const [selectedSupplements, setSelectedSupplements] = useState<SelectedFeedProduct[]>([]);
 
   const [supplementProductId, setSupplementProductId] = useState<string>("");
   const [supplementUnitId, setSupplementUnitId] = useState<string>(
@@ -106,7 +116,11 @@ export function FarmerHealthCreateView({
 
   const farmAnimals = useMemo(() => {
     if (!formFarmCode) return pickerOptions.animals;
-    return pickerOptions.animals.filter((a) => a.farm_code === formFarmCode);
+    return pickerOptions.animals.filter(
+      (a) =>
+        a.farm_code === formFarmCode &&
+        (a.animal_status === "active" || !a.animal_status),
+    );
   }, [formFarmCode, pickerOptions.animals]);
 
   const selectedAnimalSpecies = useMemo(() => {
@@ -145,11 +159,53 @@ export function FarmerHealthCreateView({
   );
 
   const backHref =
-    mode === "vaccination" ? "/farmer/health?tab=vaccines" : "/farmer/health";
+    mode === "vaccination"
+      ? "/farmer/health?tab=vaccines"
+      : mode === "deworming"
+        ? "/farmer/health?tab=deworming"
+        : "/farmer/health";
 
   const [healthState, healthAction, isSavingHealth] = useActionState(
     async (prev: AdminActionResult | null, fd: FormData) => {
+      if (mode === "deworming") {
+        const codes = fd.getAll("animal_codes").map(String).filter(Boolean);
+        const res =
+          codes.length > 1
+            ? await createBulkClinicalAction(prev, fd)
+            : await createDewormingAction(String(fd.get("animal_code") ?? ""), fd);
+        if (res.success) {
+          toast.success(res.message);
+          router.push("/farmer/health?tab=deworming");
+          router.refresh();
+        } else {
+          toast.error(res.message);
+        }
+        return res;
+      }
+      if (mode === "supplement" && selectedSupplements.length > 0) {
+        const first = selectedSupplements[0];
+        if (first.feed_product_id) fd.set("feed_product_id", String(first.feed_product_id));
+      }
       const res = await createHealthFromOverviewAction(prev, fd);
+      if (res.success && mode === "supplement" && selectedSupplements.length > 1) {
+        for (const extra of selectedSupplements.slice(1)) {
+          if (!extra.feed_product_id) continue;
+          const extraFd = new FormData();
+          extraFd.set("animal_code", String(fd.get("animal_code") ?? ""));
+          extraFd.set("record_date", String(fd.get("record_date") ?? ""));
+          extraFd.set("record_kind", "supplement");
+          extraFd.set("health_category", "other");
+          extraFd.set("feed_product_id", String(extra.feed_product_id));
+          extraFd.set("quantity", String(fd.get("quantity") ?? ""));
+          extraFd.set("measurement_unit_id", String(fd.get("measurement_unit_id") ?? extra.default_unit_id ?? ""));
+          extraFd.set("notes", String(fd.get("notes") ?? ""));
+          const extraRes = await createHealthFromOverviewAction(null, extraFd);
+          if (!extraRes.success) {
+            toast.error(extraRes.message);
+            return extraRes;
+          }
+        }
+      }
       if (res.success) {
         toast.success(res.message);
         router.push("/farmer/health");
@@ -164,7 +220,11 @@ export function FarmerHealthCreateView({
 
   const [vaccineState, vaccineAction, isSavingVaccine] = useActionState(
     async (prev: AdminActionResult | null, fd: FormData) => {
-      const res = await createVaccinationFromOverviewAction(prev, fd);
+      const codes = fd.getAll("animal_codes").map(String).filter(Boolean);
+      const res =
+        codes.length > 1
+          ? await createBulkClinicalAction(prev, fd)
+          : await createVaccinationFromOverviewAction(prev, fd);
       if (res.success) {
         toast.success(res.message);
         router.push("/farmer/health?tab=vaccines");
@@ -197,11 +257,15 @@ export function FarmerHealthCreateView({
   const pageTitle =
     mode === "vaccination"
       ? t("farmer.panel.addVaccination")
-      : mode === "supplement"
+        : mode === "supplement"
         ? isNe
           ? "सप्लिमेन्ट रेकर्ड थप्नुहोस्"
           : "Add Supplement Record"
-        : t("farmer.panel.addHealth");
+        : mode === "deworming"
+          ? isNe
+            ? "जुकाको औषधि रेकर्ड"
+            : "Add Deworming Record"
+          : t("farmer.panel.addHealth");
 
   return (
     <div className="w-full space-y-5">
@@ -225,7 +289,7 @@ export function FarmerHealthCreateView({
           <p className="text-xs font-bold uppercase tracking-wide text-muted">
             {isNe ? "अभिलेख प्रकार छान्नुहोस्" : "Record Category"}
           </p>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {(
               [
                 {
@@ -235,15 +299,18 @@ export function FarmerHealthCreateView({
                 },
                 {
                   id: "supplement",
-                  label: isNe
-                    ? "हाम्रा सप्लिमेन्ट (FEEDAX)"
-                    : "Our Supplements (FEEDAX)",
+                  label: isNe ? "सप्लिमेन्ट" : "Supplements",
                   Icon: Pill,
                 },
                 {
                   id: "vaccination",
                   label: t("farmer.panel.addVaccination"),
                   Icon: Syringe,
+                },
+                {
+                  id: "deworming",
+                  label: isNe ? "जुकाको औषधि" : "Deworming",
+                  Icon: Pill,
                 },
               ] as const
             ).map(({ id, label, Icon }) => {
@@ -268,7 +335,7 @@ export function FarmerHealthCreateView({
           </div>
         </div>
 
-        {mode !== "vaccination" ? (
+        {mode !== "vaccination" && mode !== "deworming" ? (
           <>
             {healthState && !healthState.success && (
               <Alert tone="danger" title={healthState.message} />
@@ -400,47 +467,34 @@ export function FarmerHealthCreateView({
                   {filteredSupplementProducts.length === 0 ? (
                     <Alert tone="info">
                       {isNe
-                        ? "हाल सक्रिय FEEDAX सप्लिमेन्ट उपलब्ध छैन।"
-                        : "No active FEEDAX supplements available right now."}
+                        ? "हाल सक्रिय सप्लिमेन्ट उपलब्ध छैन।"
+                        : "No active supplements available right now."}
                     </Alert>
                   ) : (
-                    <FormField
-                      label={
-                        isNe ? "सप्लिमेन्ट छान्नुहोस्" : "Select supplement"
-                      }
-                      htmlFor="fh-supp"
-                      required
-                    >
-                      <Select
-                        id="fh-supp"
+                    <>
+                      <input
+                        type="hidden"
                         name="feed_product_id"
-                        value={supplementProductId}
-                        onChange={(e) => {
-                          const nextId = e.target.value;
-                          setSupplementProductId(nextId);
-                          const matched = supplementProducts.find(
-                            (p) => String(p.id) === nextId,
-                          );
-                          if (matched?.standard_unit?.id) {
-                            setSupplementUnitId(
-                              String(matched.standard_unit.id),
-                            );
+                        value={selectedSupplements[0]?.feed_product_id ?? supplementProductId}
+                      />
+                      <InlineFeedProductPicker
+                        products={filteredSupplementProducts}
+                        categories={supplementCategories}
+                        selected={selectedSupplements}
+                        initialType="supplement"
+                        allowCustom={false}
+                        onChange={(next) => {
+                          setSelectedSupplements(next);
+                          const first = next[0];
+                          if (first?.feed_product_id) {
+                            setSupplementProductId(String(first.feed_product_id));
+                            if (first.default_unit_id) {
+                              setSupplementUnitId(String(first.default_unit_id));
+                            }
                           }
                         }}
-                        required
-                      >
-                        <option value="">
-                          {isNe ? "छान्नुहोस्" : "Select"}
-                        </option>
-                        {filteredSupplementProducts.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {isNe && p.product_name_ne
-                              ? p.product_name_ne
-                              : p.product_name}
-                          </option>
-                        ))}
-                      </Select>
-                    </FormField>
+                      />
+                    </>
                   )}
 
                   {selectedSupplement &&
@@ -566,6 +620,17 @@ export function FarmerHealthCreateView({
                 </>
               )}
 
+              {mode === "health" && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField label={isNe ? "खर्च (ऐच्छिक)" : "Cost (Optional)"} htmlFor="fh-cost">
+                    <Input id="fh-cost" name="cost_amount" type="number" min="0" step="0.01" />
+                  </FormField>
+                  <FormField label={isNe ? "तिरेको रकम (ऐच्छिक)" : "Paid Amount (Optional)"} htmlFor="fh-paid">
+                    <Input id="fh-paid" name="paid_amount" type="number" min="0" step="0.01" />
+                  </FormField>
+                </div>
+              )}
+
               <FormField label={t("farmer.panel.notes")} htmlFor="fh-notes">
                 <Textarea id="fh-notes" name="notes" rows={2} />
               </FormField>
@@ -585,6 +650,111 @@ export function FarmerHealthCreateView({
               </div>
             </form>
           </>
+        ) : mode === "deworming" ? (
+          <>
+            {healthState && !healthState.success && (
+              <Alert tone="danger" title={healthState.message} />
+            )}
+            <form
+              onSubmit={(event) => submitFarmerAction(event, healthAction)}
+              className="space-y-4"
+            >
+              <input type="hidden" name="bulk_kind" value="deworming" />
+              {pickerOptions.farms.length > 1 && (
+                <FormField label={t("farmer.panel.selectFarm")} htmlFor="fd-farm">
+                  <Select
+                    id="fd-farm"
+                    value={formFarmCode}
+                    onChange={(e) => handleFarmChange(e.target.value)}
+                  >
+                    {pickerOptions.farms.map((farm) => (
+                      <option key={farm.farm_code} value={farm.farm_code}>
+                        {farm.farm_name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              )}
+              <FormField label={t("farmer.panel.selectAnimal")} htmlFor="fd-animal" required>
+                <Select
+                  id="fd-animal"
+                  name="animal_code"
+                  value={formAnimalCode}
+                  onChange={(e) => {
+                    setFormAnimalCode(e.target.value);
+                    setBulkCodes(e.target.value ? [e.target.value] : []);
+                  }}
+                  required
+                >
+                  <option value="">{t("farmer.panel.selectAnimal")}</option>
+                  {farmAnimals.map((animal) => (
+                    <option key={animal.animal_code} value={animal.animal_code}>
+                      {animal.animal_name || animal.animal_code}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              {farmAnimals.length > 1 && (
+                <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border border-line p-2">
+                  <p className="text-xs font-semibold text-muted">
+                    {isNe ? "एकै पटक धेरै पशु (ऐच्छिक)" : "Multiple animals (optional)"}
+                  </p>
+                  {farmAnimals.map((animal) => (
+                    <label key={animal.animal_code} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        name="animal_codes"
+                        value={animal.animal_code}
+                        checked={bulkCodes.includes(animal.animal_code)}
+                        onChange={(e) =>
+                          setBulkCodes((prev) =>
+                            e.target.checked
+                              ? [...prev, animal.animal_code]
+                              : prev.filter((code) => code !== animal.animal_code),
+                          )
+                        }
+                      />
+                      {animal.animal_name || animal.animal_code}
+                    </label>
+                  ))}
+                </div>
+              )}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label={isNe ? "औषधि / उत्पादन" : "Product or medicine"} htmlFor="fd-product" required>
+                  <Input id="fd-product" name="product_name" required />
+                </FormField>
+                <FormField label={t("farmer.panel.date")} htmlFor="fd-date" required>
+                  <Input id="fd-date" name="administered_on" type="date" defaultValue={todayIso} required />
+                </FormField>
+                <FormField label={isNe ? "मात्रा (ऐच्छिक)" : "Dose (Optional)"} htmlFor="fd-dose">
+                  <Input id="fd-dose" name="dose_quantity" type="number" min="0.001" step="0.001" />
+                </FormField>
+                <FormField label={isNe ? "इकाई (ऐच्छिक)" : "Dose unit (Optional)"} htmlFor="fd-unit">
+                  <Input id="fd-unit" name="dose_unit" />
+                </FormField>
+                <FormField label={t("farmer.health.administeredBy")} htmlFor="fd-by">
+                  <Input id="fd-by" name="administered_by" />
+                </FormField>
+                <FormField label={t("farmer.panel.health.nextDue")} htmlFor="fd-next">
+                  <Input id="fd-next" name="next_due_date" type="date" />
+                </FormField>
+                <FormField label={isNe ? "खर्च (ऐच्छिक)" : "Cost (Optional)"} htmlFor="fd-cost">
+                  <Input id="fd-cost" name="cost_amount" type="number" min="0" step="0.01" />
+                </FormField>
+                <FormField label={isNe ? "तिरेको रकम (ऐच्छिक)" : "Paid amount (Optional)"} htmlFor="fd-paid">
+                  <Input id="fd-paid" name="paid_amount" type="number" min="0" step="0.01" />
+                </FormField>
+              </div>
+              <FormField label={t("farmer.panel.notes")} htmlFor="fd-notes">
+                <Textarea id="fd-notes" name="notes" rows={2} />
+              </FormField>
+              <div className="flex justify-end gap-2">
+                <Button type="submit" disabled={isSavingHealth}>
+                  {isSavingHealth ? t("farmer.panel.saving") : t("farmer.panel.save")}
+                </Button>
+              </div>
+            </form>
+          </>
         ) : (
           <>
             {vaccineState && !vaccineState.success && (
@@ -595,6 +765,7 @@ export function FarmerHealthCreateView({
               onSubmit={(event) => submitFarmerAction(event, vaccineAction)}
               className="space-y-4"
             >
+              <input type="hidden" name="bulk_kind" value="vaccination" />
               <div
                 className={
                   pickerOptions.farms.length > 1
@@ -646,6 +817,31 @@ export function FarmerHealthCreateView({
                   </Select>
                 </FormField>
               </div>
+              {farmAnimals.length > 1 && (
+                <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border border-line p-2">
+                  <p className="text-xs font-semibold text-muted">
+                    {isNe ? "एकै पटक धेरै पशु (ऐच्छिक)" : "Multiple animals (optional)"}
+                  </p>
+                  {farmAnimals.map((animal) => (
+                    <label key={`vax-${animal.animal_code}`} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        name="animal_codes"
+                        value={animal.animal_code}
+                        checked={bulkCodes.includes(animal.animal_code)}
+                        onChange={(e) =>
+                          setBulkCodes((prev) =>
+                            e.target.checked
+                              ? [...prev, animal.animal_code]
+                              : prev.filter((code) => code !== animal.animal_code),
+                          )
+                        }
+                      />
+                      {animal.animal_name || animal.animal_code}
+                    </label>
+                  ))}
+                </div>
+              )}
 
               {schedules.length > 0 && (
                 <FormField
@@ -728,6 +924,18 @@ export function FarmerHealthCreateView({
 
                 <FormField label={t("farmer.health.batch")} htmlFor="fv-batch">
                   <Input id="fv-batch" name="batch_number" type="text" />
+                </FormField>
+                <FormField label={isNe ? "मात्रा (ऐच्छिक)" : "Dose (Optional)"} htmlFor="fv-dose">
+                  <Input id="fv-dose" name="dose_quantity" type="number" min="0.001" step="0.001" />
+                </FormField>
+                <FormField label={isNe ? "इकाई (ऐच्छिक)" : "Dose unit (Optional)"} htmlFor="fv-unit">
+                  <Input id="fv-unit" name="dose_unit" />
+                </FormField>
+                <FormField label={isNe ? "खर्च (ऐच्छिक)" : "Cost (Optional)"} htmlFor="fv-cost">
+                  <Input id="fv-cost" name="cost_amount" type="number" min="0" step="0.01" />
+                </FormField>
+                <FormField label={isNe ? "तिरेको रकम (ऐच्छिक)" : "Paid amount (Optional)"} htmlFor="fv-paid">
+                  <Input id="fv-paid" name="paid_amount" type="number" min="0" step="0.01" />
                 </FormField>
               </div>
 

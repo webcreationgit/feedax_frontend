@@ -250,6 +250,28 @@ export async function saveSubscriptionPlanAction(
     duration_days: 365,
     is_active: text(formData, "is_active") === "1",
     display_order: numberOrUndefined(formData, "display_order") ?? 0,
+    entitlements: {
+      farm_access: text(formData, "farm_access") || "unlimited",
+      max_farms: numberOrUndefined(formData, "max_farms") ?? null,
+      features: Object.fromEntries(
+        ["animals", "feed", "health", "vaccination", "reproduction", "milk", "finance", "animal_finance", "consultation", "ai_assistant", "ai_voice", "pdf_reports", "advanced_reports"]
+          .map((key) => [key, formData.getAll(`feature_${key}`).includes("1")]),
+      ),
+      ai_text_unlimited: formData.getAll("ai_text_unlimited").includes("1"),
+      ai_text_limit: numberOrUndefined(formData, "ai_text_limit") ?? null,
+      ai_text_period: text(formData, "ai_text_period") || "month",
+      ai_voice_unlimited: formData.getAll("ai_voice_unlimited").includes("1"),
+      ai_voice_minutes: numberOrUndefined(formData, "ai_voice_minutes") ?? null,
+      consultation_booking: formData.getAll("consultation_booking").includes("1"),
+      consultation_unlimited: formData.getAll("consultation_unlimited").includes("1"),
+      consultation_included: numberOrUndefined(formData, "consultation_included") ?? null,
+      consultation_period: text(formData, "consultation_period") || "year",
+      reports_standard: true,
+      reports_pdf: formData.getAll("feature_pdf_reports").includes("1"),
+      reports_advanced: formData.getAll("feature_advanced_reports").includes("1"),
+      reports_animal_profit: true,
+      reports_farm_profit: true,
+    },
   };
   if (!id) {
     body.code = optionalText(formData, "code") ?? text(formData, "name").toLowerCase().replace(/[^a-z0-9]+/g, "_");
@@ -455,6 +477,7 @@ export async function saveFeedaxProductAction(
   const multipart = new FormData();
   if (id) multipart.append("_method", "PATCH");
   for (const key of [
+    "product_type",
     "product_name",
     "product_name_ne",
     "product_code",
@@ -462,10 +485,12 @@ export async function saveFeedaxProductAction(
     "description_ne",
     "approved_usage",
     "packaging_info",
+    "package_type",
     "brand_id",
     "category_id",
     "standard_unit_id",
     "pack_size",
+    "pack_unit_id",
     "display_order",
   ]) {
     const value = text(formData, key);
@@ -474,6 +499,20 @@ export async function saveFeedaxProductAction(
   multipart.append("is_active", text(formData, "is_active") === "1" ? "1" : "0");
   for (const species of formData.getAll("applicable_species")) {
     if (String(species).trim()) multipart.append("applicable_species[]", String(species).trim());
+  }
+  for (const code of formData.getAll("country_codes")) {
+    if (String(code).trim()) multipart.append("country_codes[]", String(code).trim());
+  }
+  for (const unitId of formData.getAll("compatible_unit_ids")) {
+    if (String(unitId).trim()) multipart.append("compatible_unit_ids[]", String(unitId).trim());
+  }
+  for (const country of ["NP", "IN"]) {
+    const amt = text(formData, `ref_price_${country}_amount`);
+    const basis = text(formData, `ref_price_${country}_basis`) || "per_unit";
+    if (amt !== "") {
+      multipart.append(`reference_prices[${country}][amount]`, amt);
+      multipart.append(`reference_prices[${country}][basis]`, basis);
+    }
   }
   const image = formData.get("image");
   if (image instanceof File && image.size > 0) multipart.append("image", image);

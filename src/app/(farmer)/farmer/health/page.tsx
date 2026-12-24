@@ -10,6 +10,7 @@ import {
 } from "@/features/admin/params";
 import { loadLivestockPickerOptions } from "@/features/admin/picker-data";
 import {
+  loadDewormingOverview,
   loadFarmerHealth,
   loadVaccinationOverview,
   type FarmerHealthFilters,
@@ -46,6 +47,13 @@ export default async function FarmerHealthPage({
   const animalParam =
     readParam(params.animal, 30) || readParam(params.animal_code, 30);
 
+  if (rawTab === "vaccines" || rawTab === "vaccinations") {
+    redirect("/farmer/vaccination");
+  }
+  if (rawTab === "deworming") {
+    redirect("/farmer/deworming");
+  }
+
   if (
     rawTab === "add-health" ||
     rawTab === "add" ||
@@ -68,10 +76,15 @@ export default async function FarmerHealthPage({
     page: readPage(params.page),
   };
 
-  const [pickerOptions, result, vaccinationsResult] = await Promise.all([
+  const [pickerOptions, result, vaccinationsResult, dewormingsResult] = await Promise.all([
     loadLivestockPickerOptions(),
     loadFarmerHealth(filters),
     loadVaccinationOverview({
+      farmCode: filters.farmCode,
+      animalCode: filters.animalCode,
+      page: filters.page,
+    }),
+    loadDewormingOverview({
       farmCode: filters.farmCode,
       animalCode: filters.animalCode,
       page: filters.page,
@@ -89,6 +102,7 @@ export default async function FarmerHealthPage({
       pickerOptions={pickerOptions}
       result={result}
       vaccinationsResult={vaccinationsResult}
+      dewormingsResult={dewormingsResult}
       filters={filters}
       query={query}
       initialTab={rawTab}

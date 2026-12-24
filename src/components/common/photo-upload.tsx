@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FileUpload } from "@/components/ui/file-upload";
 import { useToast } from "@/components/ui/toast";
+import { useTranslation } from "@/hooks/use-translation";
 
 export function PhotoUploadControl({
   entity,
@@ -29,6 +30,8 @@ export function PhotoUploadControl({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const { locale } = useTranslation();
+  const isNe = locale === "ne";
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,10 +109,31 @@ export function PhotoUploadControl({
         maxSizeMB={entity === "settings" ? 2 : 5}
         compact
         disabled={busy}
-        label={uploadLabel ?? (present ? "Change photo" : "Upload photo")}
-        hint={`PNG, JPG or WebP (max ${entity === "settings" ? 2 : 5} MB)`}
-        buttonLabel={present ? "Change photo" : "Select photo"}
-        removeLabel="Remove selected photo"
+        label={
+          uploadLabel ??
+          (present
+            ? isNe
+              ? "फोटो परिवर्तन गर्नुहोस्"
+              : "Change photo"
+            : isNe
+              ? "फोटो अपलोड गर्नुहोस्"
+              : "Upload photo")
+        }
+        hint={
+          isNe
+            ? `PNG, JPG वा WebP (अधिकतम ${entity === "settings" ? "२" : "५"} MB)`
+            : `PNG, JPG or WebP (max ${entity === "settings" ? 2 : 5} MB)`
+        }
+        buttonLabel={
+          present
+            ? isNe
+              ? "फोटो परिवर्तन गर्नुहोस्"
+              : "Change photo"
+            : isNe
+              ? "फोटो छान्नुहोस्"
+              : "Select photo"
+        }
+        removeLabel={isNe ? "छानिएको फोटो हटाउनुहोस्" : "Remove selected photo"}
         existingPreviewUrl={present ? src : null}
         existingAlt={alt}
         onFileChange={(file) => {

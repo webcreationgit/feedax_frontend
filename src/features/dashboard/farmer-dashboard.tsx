@@ -409,7 +409,7 @@ export function FarmerDashboardView({ data }: { data: FarmerDashboardData }) {
           title={t("farmer.panel.recentFeed")}
           action={
             <Link
-              href="/farmer/feed"
+              href="/farmer/feed/records"
               className="text-xs font-bold text-brand-600 hover:underline"
             >
               {t("farmer.panel.viewDetails")}

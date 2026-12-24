@@ -21,7 +21,7 @@ import type { AdminNotificationItem } from "@/features/admin/notifications-cente
 import { useNotificationsList } from "@/features/admin/notifications-center/use-notifications-query";
 import type { AdminActionResult, AdminListResult } from "@/features/admin/types";
 import { useTranslation } from "@/hooks/use-translation";
-import { formatDateTime, formatNumber } from "@/lib/i18n/format";
+import { formatDateTime, formatEmbeddedBusinessDates, formatNumber } from "@/lib/i18n/format";
 import { queryKeys } from "@/lib/query/query-keys";
 
 import {
@@ -134,7 +134,7 @@ export function FarmerNotificationsView({
                         </p>
                         {notification.message && (
                           <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                            {notification.message}
+                            {formatEmbeddedBusinessDates(notification.message, locale)}
                           </p>
                         )}
                         <p className="mt-1.5 text-[11px] text-subtle">

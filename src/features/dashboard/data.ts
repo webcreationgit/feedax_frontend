@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
+import { connection } from "next/server";
 import { cache } from "react";
 
+import { getAdminCountryCode } from "@/lib/admin-country";
 import { callLaravel } from "@/lib/auth/backend";
 import { getSessionToken } from "@/lib/auth/session";
 
@@ -231,9 +233,11 @@ const adminDashboardMemo = new Map<string, { at: number; data: AdminDashboardDat
  */
 export const loadAdminDashboard = cache(
   async (requestedDays = 7): Promise<AdminDashboardData> => {
+    await connection();
     const token = await requireToken();
     const days = normalizeAdminDashboardDays(requestedDays);
-    const key = `${createHash("sha256").update(token).digest("hex")}:${days}`;
+    const country = await getAdminCountryCode();
+    const key = `${createHash("sha256").update(token).digest("hex")}:${days}:${country}`;
     const now = Date.now();
     const cached = adminDashboardMemo.get(key);
 
@@ -241,8 +245,9 @@ export const loadAdminDashboard = cache(
       return cached.data;
     }
 
+    const countryQuery = country === "ALL" ? "" : `&country_code=${country}`;
     const { data } = await callLaravel<AdminDashboardData>(
-      `/dashboard/admin?days=${days}`,
+      `/dashboard/admin?days=${days}${countryQuery}`,
       { token },
     );
 

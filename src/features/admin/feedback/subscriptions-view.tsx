@@ -20,6 +20,10 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
+import {
+  entitlementBenefitLines,
+  type PlanEntitlements,
+} from "@/features/subscriptions/entitlement-labels";
 
 import {
   manualAssignSubscriptionAction,
@@ -45,6 +49,7 @@ export interface AdminPlanRow {
   duration_days: number;
   is_active: boolean;
   display_order: number | null;
+  entitlements?: PlanEntitlements | null;
 }
 
 export interface AdminSubscriptionRow {
@@ -55,8 +60,9 @@ export interface AdminSubscriptionRow {
   plan_name_snapshot?: string | null;
   price_snapshot?: string | number | null;
   currency_snapshot?: string | null;
-  farmer?: { farmer_code?: string; full_name?: string } | null;
+  farmer?: { farmer_code?: string; full_name?: string; country?: { code?: string } | null } | null;
   plan?: { name?: string } | null;
+  payment?: { status?: string } | null;
 }
 
 export interface AdminPaymentRow {
@@ -148,10 +154,7 @@ export function AdminSubscriptionsView({
   }
 
   function featureLines(plan: AdminPlanRow): string[] {
-    const text = isNe
-      ? plan.promotional_description_ne?.trim() || plan.promotional_description_en
-      : plan.promotional_description_en?.trim() || plan.promotional_description_ne;
-    return (text ?? "").split(/\r?\n/).map((l) => l.trim().replace(/^(?:-\s+|•\s*)/, "")).filter(Boolean);
+    return entitlementBenefitLines(plan.entitlements, isNe);
   }
 
   const [planState, planAction, planPending] = useActionState(async (prev: { success: boolean; message: string } | null, fd: FormData) => {
@@ -322,12 +325,88 @@ export function AdminSubscriptionsView({
           <FormField label={isNe ? "योजनाको विवरण (नेपाली)" : "Plan overview (Nepali)"} htmlFor="pl-dne">
             <Textarea id="pl-dne" name="description_ne" rows={2} defaultValue={editingPlan?.description_ne ?? ""} />
           </FormField>
-          <FormField label={isNe ? "सुविधाहरू (अंग्रेजी)" : "Features (English)"} htmlFor="pl-pen" hint={isNe ? "प्रत्येक पङ्क्तिमा एउटा सुविधा।" : "One feature per line."}>
-            <Textarea id="pl-pen" name="promotional_description_en" rows={5} maxLength={1000} defaultValue={editingPlan?.promotional_description_en ?? ""} />
-          </FormField>
-          <FormField label={isNe ? "सुविधाहरू (नेपाली)" : "Features (Nepali)"} htmlFor="pl-pne" hint={isNe ? "प्रत्येक पङ्क्तिमा एउटा सुविधा।" : "One feature per line."}>
-            <Textarea id="pl-pne" name="promotional_description_ne" rows={5} maxLength={1000} defaultValue={editingPlan?.promotional_description_ne ?? ""} />
-          </FormField>
+          <fieldset className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+            <legend className="mb-2 text-sm font-semibold text-ink">{isNe ? "फार्म पहुँच" : "Farm access"}</legend>
+            <FormField label={isNe ? "फार्म सीमा" : "Farm access"} htmlFor="pl-farm-access">
+              <Select id="pl-farm-access" name="farm_access" defaultValue={editingPlan?.entitlements?.farm_access ?? "unlimited"}>
+                <option value="single">{isNe ? "एउटा फार्म" : "Single farm"}</option>
+                <option value="multiple">{isNe ? "धेरै फार्म" : "Multiple farms"}</option>
+                <option value="unlimited">{isNe ? "असीमित फार्म" : "Unlimited farms"}</option>
+              </Select>
+            </FormField>
+            <FormField label={isNe ? "अधिकतम फार्म" : "Maximum farms"} htmlFor="pl-max-farms">
+              <Input id="pl-max-farms" name="max_farms" type="number" min="1" defaultValue={editingPlan?.entitlements?.max_farms ?? 2} />
+            </FormField>
+          </fieldset>
+          <fieldset className="grid gap-2 sm:col-span-2 sm:grid-cols-2">
+            <legend className="mb-2 text-sm font-semibold text-ink">{isNe ? "सुविधा पहुँच" : "Feature access"}</legend>
+            {[
+              ["animals", isNe ? "पशु व्यवस्थापन" : "Animal management"],
+              ["feed", isNe ? "दाना व्यवस्थापन" : "Feed management"],
+              ["health", isNe ? "पशु स्वास्थ्य" : "Animal health"],
+              ["vaccination", isNe ? "खोप र जुका" : "Vaccination and deworming"],
+              ["reproduction", isNe ? "प्रजनन" : "Reproduction"],
+              ["milk", isNe ? "दूध व्यवस्थापन" : "Milk management"],
+              ["finance", isNe ? "फार्म वित्त" : "Farm finance"],
+              ["animal_finance", isNe ? "पशुगत वित्त" : "Individual animal finance"],
+              ["consultation", isNe ? "डाक्टर परामर्श" : "Doctor consultation"],
+              ["ai_assistant", isNe ? "एआई सहायक" : "AI assistant"],
+              ["ai_voice", isNe ? "आवाज सहायक" : "AI voice assistant"],
+              ["pdf_reports", isNe ? "PDF रिपोर्ट" : "PDF reports"],
+              ["advanced_reports", isNe ? "उन्नत रिपोर्ट" : "Advanced reports"],
+            ].map(([key, label]) => (
+              <label key={key} className="flex items-center gap-2 text-sm">
+                <input type="hidden" name={`feature_${key}`} value="0" />
+                <input type="checkbox" name={`feature_${key}`} value="1" defaultChecked={editingPlan?.entitlements?.features?.[key] !== false} />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+            <legend className="mb-2 text-sm font-semibold text-ink">{isNe ? "एआई र परामर्श सीमा" : "AI and consultation limits"}</legend>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="hidden" name="ai_text_unlimited" value="0" />
+              <input type="checkbox" name="ai_text_unlimited" value="1" defaultChecked={editingPlan?.entitlements?.ai_text_unlimited !== false} />
+              {isNe ? "एआई असीमित" : "Unlimited AI text"}
+            </label>
+            <FormField label={isNe ? "एआई अनुरोध सीमा" : "AI request limit"} htmlFor="pl-ai-limit">
+              <Input id="pl-ai-limit" name="ai_text_limit" type="number" min="1" defaultValue={editingPlan?.entitlements?.ai_text_limit ?? ""} />
+            </FormField>
+            <FormField label={isNe ? "एआई रिसेट अवधि" : "AI reset period"} htmlFor="pl-ai-period">
+              <Select id="pl-ai-period" name="ai_text_period" defaultValue={editingPlan?.entitlements?.ai_text_period ?? "month"}>
+                <option value="day">{isNe ? "दैनिक" : "Day"}</option>
+                <option value="month">{isNe ? "मासिक" : "Month"}</option>
+                <option value="year">{isNe ? "वार्षिक" : "Year"}</option>
+              </Select>
+            </FormField>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="hidden" name="ai_voice_unlimited" value="0" />
+              <input type="checkbox" name="ai_voice_unlimited" value="1" defaultChecked={editingPlan?.entitlements?.ai_voice_unlimited !== false} />
+              {isNe ? "आवाज असीमित" : "Unlimited voice"}
+            </label>
+            <FormField label={isNe ? "आवाज मिनेट सीमा" : "Voice minute limit"} htmlFor="pl-voice-limit">
+              <Input id="pl-voice-limit" name="ai_voice_minutes" type="number" min="1" defaultValue={editingPlan?.entitlements?.ai_voice_minutes ?? ""} />
+            </FormField>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="hidden" name="consultation_booking" value="0" />
+              <input type="checkbox" name="consultation_booking" value="1" defaultChecked={editingPlan?.entitlements?.consultation_booking !== false} />
+              {isNe ? "भेट बुक गर्न मिल्ने" : "Appointment booking"}
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="hidden" name="consultation_unlimited" value="0" />
+              <input type="checkbox" name="consultation_unlimited" value="1" defaultChecked={editingPlan?.entitlements?.consultation_unlimited !== false} />
+              {isNe ? "असीमित समावेश परामर्श" : "Unlimited included consultations"}
+            </label>
+            <FormField label={isNe ? "समावेश परामर्श संख्या" : "Included consultation count"} htmlFor="pl-consult-limit">
+              <Input id="pl-consult-limit" name="consultation_included" type="number" min="1" defaultValue={editingPlan?.entitlements?.consultation_included ?? ""} />
+            </FormField>
+            <FormField label={isNe ? "परामर्श अवधि" : "Consultation period"} htmlFor="pl-consult-period">
+              <Select id="pl-consult-period" name="consultation_period" defaultValue={editingPlan?.entitlements?.consultation_period ?? "year"}>
+                <option value="month">{isNe ? "मासिक" : "Month"}</option>
+                <option value="year">{isNe ? "वार्षिक" : "Year"}</option>
+              </Select>
+            </FormField>
+          </fieldset>
           <div className="flex justify-end gap-2 sm:col-span-2">
             <Button type="button" variant="secondary" onClick={() => setPlanDialogOpen(false)}>{isNe ? "रद्द" : "Cancel"}</Button>
             <Button type="submit" loading={planPending}>{isNe ? "योजना सुरक्षित" : "Save plan"}</Button>
@@ -381,6 +460,12 @@ export function AdminSubscriptionsView({
       {section !== "plans" && (
         <form action={path} className="flex flex-wrap items-end gap-3">
           <FormField label="Farmer code" htmlFor="filter-farmer"><Input id="filter-farmer" name="farmer_code" defaultValue={query.farmer_code} /></FormField>
+          <FormField label="Country" htmlFor="filter-country">
+            <Select id="filter-country" name="country_code" defaultValue={query.country_code ?? ""}>
+              <option value="">All countries</option>
+              {countries.map((country) => <option key={country.code} value={country.code}>{country.name_en}</option>)}
+            </Select>
+          </FormField>
           <FormField label="Status" htmlFor="filter-status">
             <Select id="filter-status" name="status" defaultValue={query.status ?? ""}>
               <option value="">All statuses</option>
@@ -388,6 +473,14 @@ export function AdminSubscriptionsView({
                 .map((status) => <option key={status} value={status}>{status}</option>)}
             </Select>
           </FormField>
+          {section === "farmers" && (
+            <FormField label={isNe ? "चाँडै सकिने" : "Expiring"} htmlFor="filter-expiring">
+              <Select id="filter-expiring" name="expiring_days" defaultValue={query.expiring_days ?? ""}>
+                <option value="">{isNe ? "सबै" : "Any time"}</option>
+                <option value="30">{isNe ? "३० दिनभित्र" : "Within 30 days"}</option>
+              </Select>
+            </FormField>
+          )}
           {section === "payments" && <FormField label="Method" htmlFor="filter-method">
             <Select id="filter-method" name="method" defaultValue={query.method ?? ""}>
               <option value="">All methods</option>
@@ -500,9 +593,11 @@ export function AdminSubscriptionsView({
               <thead>
                 <tr className="border-b border-line bg-canvas text-left text-xs uppercase text-muted">
                   <th className="px-3 py-2">{isNe ? "किसान" : "Farmer"}</th>
+                  <th className="px-3 py-2">{isNe ? "देश" : "Country"}</th>
                   <th className="px-3 py-2">{isNe ? "योजना" : "Plan"}</th>
                   <th className="px-3 py-2">{isNe ? "सुरु" : "Start"}</th>
                   <th className="px-3 py-2">{isNe ? "समाप्ति" : "Expiry"}</th>
+                  <th className="px-3 py-2">{isNe ? "भुक्तानी" : "Payment"}</th>
                   <th className="px-3 py-2">{isNe ? "स्थिति" : "Status"}</th>
                 </tr>
               </thead>
@@ -510,9 +605,11 @@ export function AdminSubscriptionsView({
                 {subscriptions.map((sub) => (
                   <tr key={sub.id} className="border-b border-line/60">
                     <td className="px-3 py-2">{sub.farmer?.full_name ?? "—"} <span className="font-mono text-xs text-muted">{sub.farmer?.farmer_code ?? ""}</span></td>
+                    <td className="px-3 py-2">{sub.farmer?.country?.code ?? "—"}</td>
                     <td className="px-3 py-2">{sub.plan_name_snapshot ?? sub.plan?.name ?? "—"}</td>
                     <td className="px-3 py-2">{sub.starts_at?.slice(0, 10)}</td>
                     <td className="px-3 py-2">{sub.expires_at?.slice(0, 10)}</td>
+                    <td className="px-3 py-2">{sub.payment?.status ?? "—"}</td>
                     <td className="px-3 py-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge tone={sub.status === "active" ? "success" : "neutral"}>

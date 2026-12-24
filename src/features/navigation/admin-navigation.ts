@@ -59,7 +59,7 @@ export interface AdminNavigationSection {
  */
 export const adminNavigation: readonly AdminNavigationSection[] = [
   {
-    titleKey: "admin.nav.main",
+    titleKey: "admin.nav.overview",
     items: [
       {
         href: "/admin",
@@ -70,7 +70,7 @@ export const adminNavigation: readonly AdminNavigationSection[] = [
     ],
   },
   {
-    titleKey: "admin.nav.peopleFarms",
+    titleKey: "admin.nav.farmLivestock",
     items: [
       {
         href: "/admin/farmers",
@@ -93,18 +93,6 @@ export const adminNavigation: readonly AdminNavigationSection[] = [
         icon: "farms",
         permission: "farm.view",
       },
-      {
-        href: "/admin/staff",
-        labelKey: "admin.nav.staff",
-        description: "Manage field officers and staff assignments",
-        icon: "staff",
-        permission: "staff.view",
-      },
-    ],
-  },
-  {
-    titleKey: "admin.nav.livestock",
-    items: [
       {
         href: "/admin/animals",
         labelKey: "admin.nav.animals",
@@ -133,23 +121,32 @@ export const adminNavigation: readonly AdminNavigationSection[] = [
         icon: "animals",
         permission: "animal.view",
       },
-      {
-        href: "/admin/veterinarians",
-        labelKey: "admin.nav.veterinarians",
-        icon: "health",
-        permission: "veterinary.manage",
-      },
-      {
-        href: "/admin/appointments",
-        labelKey: "admin.nav.appointments",
-        icon: "visits",
-        permission: ["appointment.manage", "appointment.view"],
-      },
     ],
   },
   {
-    titleKey: "admin.nav.operations",
+    titleKey: "admin.nav.feedGroup",
     items: [
+      {
+        href: "/admin/feed/overview",
+        labelKey: "admin.nav.feedOverview",
+        description: "Confirmed daily feedings, active plans, and consumption costs",
+        icon: "feed",
+        permission: "feed.view",
+      },
+      {
+        href: "/admin/feed/catalog",
+        labelKey: "admin.nav.feedaxProducts",
+        description: "Centralized Feed, Supplements, and Forage catalog",
+        icon: "feed",
+        permission: "feed.view",
+      },
+      {
+        href: "/admin/feed/plans",
+        labelKey: "admin.nav.feedPlans",
+        description: "Reusable feeding routines across farms",
+        icon: "feed",
+        permission: "feed.view",
+      },
       {
         href: "/admin/feed",
         labelKey: "admin.nav.feed",
@@ -158,11 +155,24 @@ export const adminNavigation: readonly AdminNavigationSection[] = [
         permission: "feed.view",
       },
       {
-        href: "/admin/feed/catalog",
-        labelKey: "admin.nav.feedaxProducts",
+        href: "/admin/feed/purchases",
+        labelKey: "admin.nav.feedPurchases",
+        description: "Feed, supplement, and forage purchase history",
         icon: "feed",
         permission: "feed.view",
       },
+      {
+        href: "/admin/feed/orders",
+        labelKey: "admin.nav.feedaxOrders",
+        description: "Farmer FEEDAX product orders and payment status",
+        icon: "feed",
+        permission: "feed.view",
+      },
+    ],
+  },
+  {
+    titleKey: "admin.nav.milkManagement",
+    items: [
       {
         href: "/admin/milk",
         labelKey: "admin.nav.milk",
@@ -176,12 +186,41 @@ export const adminNavigation: readonly AdminNavigationSection[] = [
         icon: "milk",
         permission: ["milk_sale.manage", "milk_sale.view"],
       },
+    ],
+  },
+  {
+    titleKey: "admin.nav.farmFinance",
+    items: [
       {
         href: "/admin/finance",
         labelKey: "admin.nav.finance",
         description: "Monitor farm profitability and manage finance categories",
         icon: "milk",
         permission: ["finance.view", "finance.manage"],
+      },
+    ],
+  },
+  {
+    titleKey: "admin.nav.opsServices",
+    items: [
+      {
+        href: "/admin/staff",
+        labelKey: "admin.nav.staff",
+        description: "Manage field officers and staff assignments",
+        icon: "staff",
+        permission: "staff.view",
+      },
+      {
+        href: "/admin/veterinarians",
+        labelKey: "admin.nav.veterinarians",
+        icon: "health",
+        permission: "veterinary.manage",
+      },
+      {
+        href: "/admin/appointments",
+        labelKey: "admin.nav.appointments",
+        icon: "visits",
+        permission: ["appointment.manage", "appointment.view"],
       },
       {
         href: "/admin/visits",
@@ -211,6 +250,60 @@ export const adminNavigation: readonly AdminNavigationSection[] = [
       { href: "/admin/subscriptions/plans", labelKey: "admin.nav.subscriptionPlans", icon: "loyalty", permission: "subscription.manage" },
       { href: "/admin/subscriptions/farmers", labelKey: "admin.nav.farmerSubscriptions", icon: "farmers", permission: "subscription.manage" },
       { href: "/admin/subscriptions/payments", labelKey: "admin.nav.payments", icon: "reports", permission: "subscription.manage" },
+    ],
+  },
+  {
+    titleKey: "admin.nav.ai",
+    items: [
+      {
+        href: "/admin/ai",
+        labelKey: "admin.nav.aiDashboard",
+        description: "AI usage, quality and escalation summary",
+        icon: "ai",
+        permission: "ai.dashboard.view",
+      },
+      {
+        href: "/admin/ai/usage",
+        labelKey: "admin.nav.aiUsage",
+        description: "Measured usage, estimated cost and alerts",
+        icon: "aiUsage",
+        permission: "ai.costs.view",
+      },
+      {
+        href: "/admin/ai/knowledge",
+        labelKey: "admin.nav.aiKnowledge",
+        description: "Approved answers the assistant may use",
+        icon: "aiKnowledge",
+        permission: "ai.knowledge.view",
+      },
+      {
+        href: "/admin/ai/settings",
+        labelKey: "admin.nav.aiConfig",
+        description: "Which assistant agent is live",
+        icon: "aiConfig",
+        permission: "ai.config.manage",
+      },
+      {
+        href: "/admin/ai/conversations",
+        labelKey: "admin.nav.aiConversations",
+        description: "Voice sessions and their transcripts",
+        icon: "aiChat",
+        permission: "ai.conversations.view",
+      },
+      {
+        href: "/admin/ai/escalations",
+        labelKey: "admin.nav.aiEscalations",
+        description: "Questions the assistant could not answer",
+        icon: "aiEscalations",
+        permission: "ai.escalations.manage",
+      },
+      {
+        href: "/admin/ai/limits",
+        labelKey: "admin.nav.aiLimits",
+        description: "Interaction and spend caps",
+        icon: "aiLimits",
+        permission: "ai.limits.manage",
+      },
     ],
   },
   {
@@ -260,70 +353,48 @@ export const adminNavigation: readonly AdminNavigationSection[] = [
         icon: "analytics",
         permission: "report.company_overview.view",
       },
-      {
-        href: "/admin/data-quality",
-        labelKey: "admin.nav.dataQuality",
-        icon: "quality",
-        permission: "data.quality.view",
-      },
     ],
   },
   {
-    titleKey: "admin.nav.ai",
+    titleKey: "admin.nav.settingsGroup",
     items: [
       {
-        href: "/admin/ai",
-        labelKey: "admin.nav.aiDashboard",
-        description: "AI usage, quality and escalation summary",
-        icon: "ai",
-        permission: "ai.dashboard.view",
+        href: "/admin/settings",
+        labelKey: "admin.nav.generalSettings",
+        icon: "settings",
+        permission: ["role.manage", "user.manage"],
       },
       {
-        href: "/admin/ai/conversations",
-        labelKey: "admin.nav.aiConversations",
-        description: "Voice sessions and their transcripts",
-        icon: "aiChat",
-        permission: "ai.conversations.view",
+        href: "/admin/settings/countries",
+        labelKey: "admin.nav.countries",
+        icon: "settings",
+        permission: "country.manage",
       },
       {
-        href: "/admin/ai/knowledge",
-        labelKey: "admin.nav.aiKnowledge",
-        description: "Approved answers the assistant may use",
-        icon: "aiKnowledge",
-        permission: "ai.knowledge.view",
+        href: "/admin/settings/shed-environments",
+        labelKey: "admin.nav.farmSettings",
+        icon: "farms",
+        permission: "environment.manage",
       },
       {
-        href: "/admin/ai/escalations",
-        labelKey: "admin.nav.aiEscalations",
-        description: "Questions the assistant could not answer",
-        icon: "aiEscalations",
-        permission: "ai.escalations.manage",
+        href: "/admin/settings/feed",
+        labelKey: "admin.nav.feedSettings",
+        description: "Measurement units and feed configuration",
+        icon: "feed",
+        permission: "feed.manage",
       },
+      { href: "/admin/settings/payments", labelKey: "admin.nav.paymentSettings", icon: "settings", permission: "subscription.manage" },
       {
-        href: "/admin/ai/usage",
-        labelKey: "admin.nav.aiUsage",
-        description: "Measured usage, estimated cost and alerts",
-        icon: "aiUsage",
-        permission: "ai.costs.view",
-      },
-      {
-        href: "/admin/ai/limits",
-        labelKey: "admin.nav.aiLimits",
-        description: "Interaction and spend caps",
-        icon: "aiLimits",
-        permission: "ai.limits.manage",
-      },
-      {
-        href: "/admin/ai/settings",
-        labelKey: "admin.nav.aiConfig",
-        description: "Which assistant agent is live",
-        icon: "aiConfig",
-        permission: "ai.config.manage",
+        href: "/admin/settings/notifications",
+        labelKey: "admin.nav.notificationSettings",
+        description: "Communication platforms, templates, automation, and schedules",
+        icon: "notifications",
+        permission: ["notification.manage", "sms.manage"],
       },
     ],
   },
   {
-    titleKey: "admin.nav.administration",
+    titleKey: "admin.nav.systemManagement",
     items: [
       {
         href: "/admin/users",
@@ -349,11 +420,12 @@ export const adminNavigation: readonly AdminNavigationSection[] = [
         icon: "activity",
         permission: "audit.view",
       },
-    ],
-  },
-  {
-    titleKey: "admin.nav.websiteGroup",
-    items: [
+      {
+        href: "/admin/data-quality",
+        labelKey: "admin.nav.dataQuality",
+        icon: "quality",
+        permission: "data.quality.view",
+      },
       {
         href: "/admin/website",
         labelKey: "admin.nav.websiteHome",
@@ -367,37 +439,6 @@ export const adminNavigation: readonly AdminNavigationSection[] = [
         description: "Manage dynamic home cards and their detail pages",
         icon: "reports",
         permission: "website.manage",
-      },
-    ],
-  },
-  {
-    titleKey: "admin.nav.settingsGroup",
-    items: [
-      {
-        href: "/admin/settings",
-        labelKey: "admin.nav.settings",
-        icon: "settings",
-        permission: ["role.manage", "user.manage"],
-      },
-      {
-        href: "/admin/settings/notifications",
-        labelKey: "admin.nav.notificationSettings",
-        description: "Communication platforms, templates, automation, and schedules",
-        icon: "notifications",
-        permission: ["notification.manage", "sms.manage"],
-      },
-      { href: "/admin/settings/payments", labelKey: "admin.nav.paymentSettings", icon: "settings", permission: "subscription.manage" },
-      {
-        href: "/admin/settings/countries",
-        labelKey: "admin.nav.countries",
-        icon: "settings",
-        permission: "country.manage",
-      },
-      {
-        href: "/admin/settings/shed-environments",
-        labelKey: "admin.nav.shedEnvironments",
-        icon: "farms",
-        permission: "environment.manage",
       },
     ],
   },

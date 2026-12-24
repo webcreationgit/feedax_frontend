@@ -1,17 +1,14 @@
 import type { Metadata } from "next";
 
 import {
-  loadFeedOverview,
+  loadFeedCategories,
+  loadFeedProducts,
   loadMeasurementUnits,
 } from "@/features/admin/feed/data";
-import {
-  compactQuery,
-  readPage,
-  readParam,
-  type AdminSearchParams,
-} from "@/features/admin/params";
+import { readParam, type AdminSearchParams } from "@/features/admin/params";
 import { loadLivestockPickerOptions } from "@/features/admin/picker-data";
-import { FarmerFeedView } from "@/features/farmer/farmer-feed-view";
+import { loadFarmerResource } from "@/features/farmer/feedback-data";
+import { FarmerFeedingAutomation } from "@/features/finance/farmer-feeding-automation";
 import { requireRole } from "@/lib/auth/session";
 
 export const instant = false;
@@ -28,37 +25,24 @@ export default async function FarmerFeedRecordsPage({
   await requireRole("farmer", "/farmer/feed/records");
   const params = await searchParams;
 
-  const filters = {
-    q: readParam(params.q),
-    farmCode: readParam(params.farm),
-    animalCode: readParam(params.animal),
-    categoryGroup: readParam(params.category),
-    ongoing: readParam(params.ongoing),
-    page: readPage(params.page),
-  };
-
-  const [pickerOptions, feedOverview, units] = await Promise.all([
+  const [pickerOptions, units, categories, productsResult, overview] = await Promise.all([
     loadLivestockPickerOptions(),
-    loadFeedOverview(filters),
     loadMeasurementUnits(),
+    loadFeedCategories(),
+    loadFeedProducts({ q: "", page: 1 }, 200),
+    loadFarmerResource<{ country_code: string }>("/subscriptions/overview", { country_code: "NP" }),
   ]);
 
-  const query = compactQuery({
-    q: filters.q,
-    farm: filters.farmCode,
-    animal: filters.animalCode,
-    category: filters.categoryGroup,
-    ongoing: filters.ongoing,
-  });
-
   return (
-    <FarmerFeedView
-      pickerOptions={pickerOptions}
-      recordsResult={feedOverview.records}
-      healthSupplements={feedOverview.healthSupplements}
-      measurementUnits={units}
-      filters={filters}
-      query={query}
+    <FarmerFeedingAutomation
+      mode="records"
+      farms={pickerOptions.farms}
+      animals={pickerOptions.animals}
+      products={productsResult.status === "ok" ? productsResult.rows : []}
+      categories={categories}
+      units={units}
+      initialFarmCode={readParam(params.farm)}
+      timeZone={overview.country_code === "IN" ? "Asia/Kolkata" : "Asia/Kathmandu"}
     />
   );
 }

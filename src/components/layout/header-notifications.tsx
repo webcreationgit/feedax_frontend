@@ -7,7 +7,7 @@ import { DropdownMenu, type DropdownMenuEntry } from "@/components/ui/dropdown-m
 import type { HeaderNotificationSummary } from "@/features/admin/notifications";
 import { useNotificationsList } from "@/features/admin/notifications-center/use-notifications-query";
 import { useTranslation } from "@/hooks/use-translation";
-import { formatDateTime, formatNumber } from "@/lib/i18n/format";
+import { formatDateTime, formatEmbeddedBusinessDates, formatNumber } from "@/lib/i18n/format";
 
 interface HeaderNotificationsProps {
   summary: HeaderNotificationSummary;
@@ -51,7 +51,9 @@ export function HeaderNotifications({ summary, inboxHref }: HeaderNotificationsP
           id: notification.id,
           label: notification.title || t("header.notifications"),
           description: [
-            notification.message,
+            notification.message
+              ? formatEmbeddedBusinessDates(notification.message, locale)
+              : "",
             formatDateTime(notification.createdAt ?? "", locale),
           ]
             .filter(Boolean)

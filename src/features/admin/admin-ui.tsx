@@ -192,7 +192,7 @@ export function AdminPager({
         {previousDisabled ? (
           <span
             aria-disabled="true"
-            className="grid size-7 place-items-center rounded text-subtle"
+            className="grid size-9 place-items-center rounded-lg text-subtle"
           >
             <ChevronLeft aria-hidden="true" className="size-4" />
           </span>
@@ -201,7 +201,7 @@ export function AdminPager({
             href={pageHref(basePath, query, page - 1)}
             scroll={false}
             aria-label={t("admin.pagination.previous")}
-            className="grid size-7 place-items-center rounded text-muted transition-colors hover:bg-surface hover:text-brand-600"
+            className="grid size-9 place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-brand-600"
           >
             <ChevronLeft aria-hidden="true" className="size-4" />
           </Link>
@@ -223,7 +223,7 @@ export function AdminPager({
               scroll={false}
               aria-current={item === page ? "page" : undefined}
               className={cn(
-                "grid size-7 place-items-center rounded border text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/50",
+                "grid size-9 place-items-center rounded-lg border text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/50",
                 item === page
                   ? "border-brand-600 bg-surface font-semibold text-brand-600"
                   : "border-transparent text-muted hover:border-line hover:bg-surface hover:text-ink",
@@ -237,7 +237,7 @@ export function AdminPager({
         {nextDisabled ? (
           <span
             aria-disabled="true"
-            className="grid size-7 place-items-center rounded text-subtle"
+            className="grid size-9 place-items-center rounded-lg text-subtle"
           >
             <ChevronRight aria-hidden="true" className="size-4" />
           </span>
@@ -246,14 +246,14 @@ export function AdminPager({
             href={pageHref(basePath, query, page + 1)}
             scroll={false}
             aria-label={t("admin.pagination.next")}
-            className="grid size-7 place-items-center rounded text-muted transition-colors hover:bg-surface hover:text-brand-600"
+            className="grid size-9 place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-brand-600"
           >
             <ChevronRight aria-hidden="true" className="size-4" />
           </Link>
         )}
 
-        <span className="ml-1 flex select-none items-center gap-1 rounded border border-line bg-surface px-2.5 py-1 text-xs text-muted">
-          {formatNumber(perPage, locale)} / page
+        <span className="ml-1 flex select-none items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs text-muted">
+          {formatNumber(perPage, locale)} {locale === "ne" ? "प्रति पृष्ठ" : "/ page"}
         </span>
       </div>
     </nav>

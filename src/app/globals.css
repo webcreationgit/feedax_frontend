@@ -59,8 +59,9 @@
   --shadow-elevated: 0 12px 32px rgba(16, 24, 40, 0.12);
 
   /* Shape — one radius scale for the whole application. */
-  --radius-card: 0.25rem;
-  --radius-control: 0rem;
+  --radius-card: 0.75rem;
+  --radius-control: 0.625rem;
+  --radius-dialog: 0.875rem;
 }
 
 @layer base {
@@ -92,6 +93,26 @@
     outline: 2px solid var(--color-brand-600);
     outline-offset: 2px;
   }
+}
+
+/* Dashboard panes scroll inside the shell so the window bar stays hidden. */
+.panel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+.panel-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.panel-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--color-line-strong);
+  border-radius: 999px;
+}
+
+.panel-scroll::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 @keyframes feedax-float {

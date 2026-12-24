@@ -26,7 +26,7 @@ export default async function SubscriptionSectionPage({ params, searchParams }: 
   await requirePermission("admin", path, "subscription.manage");
 
   const query = Object.fromEntries(
-    ["page", "status", "farmer_code", "method", "country_code", "from", "to"]
+    ["page", "status", "farmer_code", "method", "country_code", "from", "to", "expiring_days", "plan_id"]
       .flatMap((key) => typeof search[key] === "string" && search[key] ? [[key, search[key]]] : []),
   ) as Record<string, string>;
   const paramsString = new URLSearchParams({ ...query, per_page: "25" }).toString();

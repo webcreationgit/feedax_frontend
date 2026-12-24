@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatBusinessDate,
+  formatBusinessMonth,
   formatCurrency,
   formatDateByCalendar,
   formatDateTime,
@@ -42,6 +43,11 @@ describe("formatBusinessDate", () => {
     expect(result).toContain("30");
     expect(result).toContain("11");
     expect(result).toContain("2026");
+  });
+
+  it("formats a YYYY-MM business month", () => {
+    expect(formatBusinessMonth("2026-12", "en")).toContain("2026");
+    expect(formatBusinessMonth("2026-12", "ne")).toContain("डिसेम्बर");
   });
 });
 

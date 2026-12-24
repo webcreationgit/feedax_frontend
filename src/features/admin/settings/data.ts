@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { cache } from "react";
 
 import { loadAdminItem } from "@/features/admin/data";
@@ -65,6 +66,7 @@ const DISPLAY_TTL_MS = 60_000;
 let displayMemo: { at: number; value: DisplayRuntimeSettings } | null = null;
 
 export const loadDisplaySettings = cache(async (): Promise<DisplayRuntimeSettings | null> => {
+  await connection();
   if (displayMemo !== null && Date.now() - displayMemo.at < DISPLAY_TTL_MS) {
     return displayMemo.value;
   }

@@ -30,7 +30,7 @@ import { farmerEnumLabel, farmerStatusTone } from "@/features/farmer/labels";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatBusinessDate, formatNumber } from "@/lib/i18n/format";
 
-type AnimalTab = "info" | "milk" | "feed" | "health" | "reproduction";
+type AnimalTab = "info" | "health" | "feed" | "milk" | "reproduction" | "finance" | "history";
 
 export function FarmerAnimalDetailsView({
   animal,
@@ -61,12 +61,19 @@ export function FarmerAnimalDetailsView({
       : animal.breed.name_en
     : (animal.animal_type_other ?? animal.animal_type_name ?? animal.animal_type ?? "—");
 
+  const dairyEligible =
+    animal.gender === "female" &&
+    ["cow", "buffalo", "goat", "cattle"].includes((animal.animal_type ?? "").toLowerCase());
   const tabs: Array<{ id: AnimalTab; label: string }> = [
     { id: "info", label: t("farmer.panel.overview") },
-    { id: "milk", label: t("farmer.nav.milk") },
-    { id: "feed", label: t("farmer.nav.feed") },
     { id: "health", label: t("farmer.nav.health") },
-    { id: "reproduction", label: t("farmer.nav.reproduction") },
+    { id: "feed", label: locale === "ne" ? "दाना" : "Feeding" },
+    ...(dairyEligible ? [{ id: "milk" as const, label: t("farmer.nav.milk") }] : []),
+    ...(animal.gender === "female"
+      ? [{ id: "reproduction" as const, label: t("farmer.nav.reproduction") }]
+      : []),
+    { id: "finance", label: locale === "ne" ? "वित्त" : "Finance" },
+    { id: "history", label: locale === "ne" ? "इतिहास" : "History" },
   ];
 
   const milkRecent = profileSummary?.milk?.recent ?? [];
@@ -97,6 +104,7 @@ export function FarmerAnimalDetailsView({
             <ClipboardList className="size-3.5" aria-hidden="true" />
             {t("farmer.animals.edit")}
           </Link>
+          {dairyEligible && (
           <Link
             href={`/farmer/milk?tab=add&farm=${encodedFarm}&animal=${encodedAnimal}`}
             className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#008f5b]"
@@ -104,6 +112,7 @@ export function FarmerAnimalDetailsView({
             <Milk className="size-3.5" aria-hidden="true" />
             {t("farmer.panel.recordMilk")}
           </Link>
+          )}
           <Link
             href={`/farmer/health/create?farm=${encodedFarm}&animal=${encodedAnimal}`}
             className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-bold text-ink transition-colors hover:bg-[#f8faf9]"
@@ -146,8 +155,8 @@ export function FarmerAnimalDetailsView({
               <div className="flex flex-wrap gap-1.5 pt-1">
                 <Badge tone="violet">{breedLabel}</Badge>
                 {animal.gender && (
-                  <Badge tone="neutral" className="capitalize">
-                    {animal.gender}
+                  <Badge tone="neutral">
+                    {farmerEnumLabel(t, "gender", animal.gender)}
                   </Badge>
                 )}
                 {animal.ear_tag_number && (
@@ -157,8 +166,8 @@ export function FarmerAnimalDetailsView({
                   </Badge>
                 )}
                 {animal.lactation_status && (
-                  <Badge tone="info" className="capitalize">
-                    {animal.lactation_status.replace(/_/g, " ")}
+                  <Badge tone="info">
+                    {farmerEnumLabel(t, "lactation", animal.lactation_status)}
                   </Badge>
                 )}
               </div>
@@ -189,7 +198,7 @@ export function FarmerAnimalDetailsView({
                 {animal.date_of_birth
                   ? formatBusinessDate(animal.date_of_birth, locale)
                   : animal.approximate_age_months !== null
-                    ? `${formatNumber(animal.approximate_age_months, locale)}m`
+                    ? `${formatNumber(animal.approximate_age_months, locale)} ${t("farmer.animals.monthsShort")}`
                     : t("admin.value.notSet")}
               </p>
             </div>
@@ -220,16 +229,16 @@ export function FarmerAnimalDetailsView({
                 <dt className="text-xs font-semibold text-muted">
                   {t("admin.columns.gender")}
                 </dt>
-                <dd className="mt-1 font-medium capitalize text-ink">
-                  {animal.gender || "—"}
+                <dd className="mt-1 font-medium text-ink">
+                  {farmerEnumLabel(t, "gender", animal.gender)}
                 </dd>
               </div>
               <div>
                 <dt className="text-xs font-semibold text-muted">
                   {t("admin.columns.lactation")}
                 </dt>
-                <dd className="mt-1 font-medium capitalize text-ink">
-                  {animal.lactation_status?.replace(/_/g, " ") || "—"}
+                <dd className="mt-1 font-medium text-ink">
+                  {farmerEnumLabel(t, "lactation", animal.lactation_status)}
                 </dd>
               </div>
               <div>
@@ -559,11 +568,11 @@ export function FarmerAnimalDetailsView({
                           : "—"}
                       </p>
                       {calv.outcome && (
-                        <Badge tone="success">{calv.outcome.replace(/_/g, " ")}</Badge>
+                        <Badge tone="success">{farmerEnumLabel(t, "calvingOutcome", calv.outcome)}</Badge>
                       )}
                     </div>
                     <p className="text-xs text-muted">
-                      {calv.calf_gender ?? ""}{" "}
+                      {calv.calf_gender ? farmerEnumLabel(t, "gender", calv.calf_gender) : ""}{" "}
                       {calv.calf_health_condition
                         ? `· ${calv.calf_health_condition}`
                         : ""}
@@ -577,6 +586,51 @@ export function FarmerAnimalDetailsView({
             )}
           </Card>
         </div>
+      )}
+
+      {tab === "finance" && (
+        <Card className="space-y-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-ink">
+                {locale === "ne" ? "पशुको मासिक आम्दानी–खर्च र नाफा" : "Animal Financial Summary & Profitability"}
+              </h3>
+              <p className="mt-1 text-sm text-muted">
+                {locale === "ne"
+                  ? "प्रत्यक्ष आम्दानी, बाँडिएको दूध आम्दानी, दाना खर्च र सञ्चालन खर्चको हिस्सा हेर्नुहोस्।"
+                  : "View direct income, proportionally allocated milk income, feed consumption cost, and operating cost share."}
+              </p>
+            </div>
+            <Link
+              href={`/farmer/animals/${encodedAnimal}?view=finance`}
+              className={buttonStyles({ variant: "primary", size: "sm" })}
+            >
+              {locale === "ne" ? "पूरा वित्तीय विवरण खोल्नुहोस्" : "Open Full Animal Finance"}
+            </Link>
+          </div>
+        </Card>
+      )}
+
+      {tab === "history" && (
+        <Card className="space-y-3 p-5">
+          <h3 className="text-base font-bold text-ink">
+            {locale === "ne" ? "पशु जीवनचक्र र अभिलेख इतिहास" : "Animal Lifecycle & Activity History"}
+          </h3>
+          <div className="grid gap-3 sm:grid-cols-2 text-sm">
+            <div className="rounded-lg border border-line bg-canvas p-3">
+              <p className="text-xs text-muted">{locale === "ne" ? "दर्ता मिति" : "Registration Date"}</p>
+              <p className="mt-1 font-semibold text-ink">
+                {animal.registration_date ? formatBusinessDate(animal.registration_date, locale) : "—"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-line bg-canvas p-3">
+              <p className="text-xs text-muted">{locale === "ne" ? "हालको स्थिति" : "Current Status"}</p>
+              <p className="mt-1 font-semibold text-ink capitalize">
+                {animal.animal_status ?? "active"}
+              </p>
+            </div>
+          </div>
+        </Card>
       )}
     </div>
   );

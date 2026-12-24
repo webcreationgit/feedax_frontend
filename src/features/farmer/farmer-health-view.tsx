@@ -29,6 +29,7 @@ import type {
   FarmerHealthOverview,
   FarmerHealthRecord,
   FarmerOverviewResult,
+  FarmerDeworming,
   FarmerVaccination,
 } from "@/features/farmer/clinical";
 import {
@@ -39,7 +40,7 @@ import { farmerEnumLabel, farmerStatusTone } from "@/features/farmer/labels";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatBusinessDate, formatNumber } from "@/lib/i18n/format";
 
-type HealthTab = "history" | "vaccines";
+type HealthTab = "history" | "vaccines" | "deworming";
 
 const healthCategories = [
   "illness",
@@ -74,16 +75,20 @@ export function FarmerHealthView({
   pickerOptions,
   result,
   vaccinationsResult,
+  dewormingsResult,
   filters,
   query,
   initialTab,
+  hideTabs = false,
 }: {
   pickerOptions: LivestockPickerOptions;
   result: FarmerOverviewResult<FarmerHealthOverview>;
   vaccinationsResult: AdminListResult<FarmerVaccination>;
+  dewormingsResult: AdminListResult<FarmerDeworming>;
   filters: FarmerHealthFilters;
   query: Record<string, string>;
   initialTab: string;
+  hideTabs?: boolean;
 }) {
   const { t, locale } = useTranslation();
   const toast = useToast();
@@ -92,7 +97,9 @@ export function FarmerHealthView({
   const resolvedTab: HealthTab =
     initialTab === "vaccines" || initialTab === "vaccinations"
       ? "vaccines"
-      : "history";
+      : initialTab === "deworming"
+        ? "deworming"
+        : "history";
 
   const [tab, setTab] = useState<HealthTab>(resolvedTab);
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -183,7 +190,11 @@ export function FarmerHealthView({
     window.history.replaceState(
       null,
       "",
-      next === "vaccines" ? "/farmer/health?tab=vaccines" : "/farmer/health",
+      next === "vaccines"
+        ? "/farmer/health?tab=vaccines"
+        : next === "deworming"
+          ? "/farmer/health?tab=deworming"
+          : "/farmer/health",
     );
   };
 
@@ -198,7 +209,17 @@ export function FarmerHealthView({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t("farmer.health.title")}
+        title={
+          tab === "vaccines"
+            ? locale === "ne"
+              ? "खोप"
+              : "Vaccination"
+            : tab === "deworming"
+              ? locale === "ne"
+                ? "जुकाको औषधि"
+                : "Deworming"
+              : t("farmer.health.title")
+        }
         description={t("farmer.health.description")}
         actions={
           <div className="flex flex-wrap gap-2">
@@ -220,17 +241,20 @@ export function FarmerHealthView({
         }
       />
 
+      {!hideTabs && (
       <TabStrip
         ariaLabel={t("farmer.health.title")}
         items={
           [
             { id: "history", label: t("farmer.panel.history") },
             { id: "vaccines", label: t("admin.animal.tab.vaccinations") },
+            { id: "deworming", label: locale === "ne" ? "जुकाको औषधि" : "Deworming" },
           ] as const
         }
         value={tab}
         onChange={selectTab}
       />
+      )}
 
       {/* TAB 2: VACCINATIONS LIST */}
       {tab === "vaccines" && (
@@ -330,6 +354,59 @@ export function FarmerHealthView({
                   </Card>
                 );
               })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === "deworming" && (
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <Link
+              href={(() => {
+                const href = buildHealthCreateHref(filters);
+                return href.includes("?") ? `${href}&type=deworming` : `${href}?type=deworming`;
+              })()}
+              className={buttonStyles()}
+            >
+              <Plus className="size-4" />
+              {locale === "ne" ? "जुकाको औषधि थप्नुहोस्" : "Add Deworming"}
+            </Link>
+          </div>
+          {(dewormingsResult.status === "ok" ? dewormingsResult.rows : []).length === 0 ? (
+            <Card padded={false}>
+              <EmptyState
+                title={locale === "ne" ? "जुकाको औषधि अभिलेख छैन।" : "No deworming records yet."}
+              />
+            </Card>
+          ) : (
+            <div className="grid gap-3">
+              {(dewormingsResult.status === "ok" ? dewormingsResult.rows : []).map((row) => (
+                <Card key={row.id} className="space-y-1 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-bold text-ink">{row.product_name}</p>
+                      <p className="text-xs text-muted">
+                        {row.animal_name || row.animal_code || "—"}
+                        {row.administered_on
+                          ? ` · ${formatBusinessDate(row.administered_on, locale)}`
+                          : ""}
+                      </p>
+                    </div>
+                    {row.deworming_status && (
+                      <Badge tone={farmerStatusTone(row.deworming_status)}>
+                        {row.deworming_status}
+                      </Badge>
+                    )}
+                  </div>
+                  {row.next_due_date && (
+                    <p className="text-xs text-muted">
+                      {locale === "ne" ? "अर्को मिति" : "Next due"}:{" "}
+                      {formatBusinessDate(row.next_due_date, locale)}
+                    </p>
+                  )}
+                </Card>
+              ))}
             </div>
           )}
         </div>

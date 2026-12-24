@@ -57,11 +57,29 @@ import {
 
 import { useTranslation } from "@/hooks/use-translation";
 
+import type { Locale } from "@/lib/i18n/config";
 import { formatBusinessDate, formatNumber } from "@/lib/i18n/format";
 
 type MilkTab = "add" | "history";
 
 const milkStatuses = ["recorded", "zero", "not_milked", "dry", "sick"] as const;
+
+function recordedMilkLitres(
+  record: { quantity_litres?: number | string | null; entry_status?: string | null } | null | undefined,
+): number | null {
+  if (!record) return null;
+  if (record.entry_status === "not_milked" || record.entry_status === "dry") return null;
+  if (record.quantity_litres == null || record.quantity_litres === "") return null;
+  return Number(record.quantity_litres);
+}
+
+function milkQuantityLabel(
+  record: { quantity_litres?: number | string | null; entry_status?: string | null } | null | undefined,
+  locale: Locale,
+): string {
+  const litres = recordedMilkLitres(record);
+  return litres == null ? "—" : `${formatNumber(litres, locale)} L`;
+}
 
 export function FarmerMilkView({
   pickerOptions,
@@ -200,7 +218,12 @@ export function FarmerMilkView({
   const farmAnimals = useMemo(() => {
     if (!formFarmCode) return pickerOptions.animals;
 
-    return pickerOptions.animals.filter((a) => a.farm_code === formFarmCode);
+    return pickerOptions.animals.filter(
+      (a) =>
+        a.farm_code === formFarmCode &&
+        a.gender === "female" &&
+        (a.animal_status === "active" || !a.animal_status),
+    );
   }, [formFarmCode, pickerOptions.animals]);
 
   type MilkRowRecord = AdminAnimalMilkRecord | AdminFarmMilkRecord;
@@ -672,11 +695,11 @@ export function FarmerMilkView({
             ) : (
               <div className="grid gap-3 md:hidden">
                 {milkRows.map((row) => {
-                  const morningQty = row.morning?.quantity_litres ?? 0;
+                  const morningQty = recordedMilkLitres(row.morning);
 
-                  const eveningQty = row.evening?.quantity_litres ?? 0;
+                  const eveningQty = recordedMilkLitres(row.evening);
 
-                  const otherQty = row.other?.quantity_litres ?? 0;
+                  const otherQty = recordedMilkLitres(row.other);
 
                   const status =
                     row.morning?.entry_status ??
@@ -712,7 +735,7 @@ export function FarmerMilkView({
                           </p>
 
                           <p className="mt-0.5 font-bold text-ink">
-                            {row.morning ? `${formatNumber(morningQty, locale)} L` : "—"}
+                            {milkQuantityLabel(row.morning, locale)}
                           </p>
                         </div>
 
@@ -722,7 +745,7 @@ export function FarmerMilkView({
                           </p>
 
                           <p className="mt-0.5 font-bold text-ink">
-                            {row.evening ? `${formatNumber(eveningQty, locale)} L` : "—"}
+                            {milkQuantityLabel(row.evening, locale)}
                           </p>
                         </div>
 
@@ -730,10 +753,11 @@ export function FarmerMilkView({
                           <p className="text-muted">{t("dash.milk.total")}</p>
 
                           <p className="mt-0.5 font-bold text-[#008755]">
-                            {formatNumber(morningQty + eveningQty + otherQty, locale, {
-                              maximumFractionDigits: 2,
-                            })}{" "}
-                            L
+                            {morningQty == null && eveningQty == null && otherQty == null
+                              ? "—"
+                              : `${formatNumber((morningQty ?? 0) + (eveningQty ?? 0) + (otherQty ?? 0), locale, {
+                                  maximumFractionDigits: 2,
+                                })} L`}
                           </p>
                         </div>
                       </div>
@@ -803,7 +827,7 @@ export function FarmerMilkView({
                       </th>
 
                       <th scope="col" className="px-3 py-2 font-semibold">
-                        {t("farmer.panel.selectAnimal")}
+                        {t("admin.columns.animal")}
                       </th>
 
                       <th scope="col" className="px-3 py-2 text-right font-semibold">
@@ -826,16 +850,16 @@ export function FarmerMilkView({
 
                   <tbody className="divide-y divide-line">
                     {milkRows.map((row) => {
-                      const morningQty = row.morning?.quantity_litres ?? 0;
+                      const morningQty = recordedMilkLitres(row.morning);
 
-                      const eveningQty = row.evening?.quantity_litres ?? 0;
+                      const eveningQty = recordedMilkLitres(row.evening);
 
-                      const otherQty = row.other?.quantity_litres ?? 0;
+                      const otherQty = recordedMilkLitres(row.other);
 
                       return (
                         <tr key={row.key} className="hover:bg-[#fafcfb]">
                           <td className="px-3 py-3 text-muted">
-                            {row.date ? formatBusinessDate(row.date, locale) : "â€”"}
+                            {row.date ? formatBusinessDate(row.date, locale) : "—"}
                           </td>
 
                           <td className="px-3 py-3 font-semibold text-ink">
@@ -843,22 +867,19 @@ export function FarmerMilkView({
                           </td>
 
                           <td className="px-3 py-3 text-right">
-                            {row.morning
-                              ? `${formatNumber(morningQty, locale)} L`
-                              : "â€”"}
+                            {milkQuantityLabel(row.morning, locale)}
                           </td>
 
                           <td className="px-3 py-3 text-right">
-                            {row.evening
-                              ? `${formatNumber(eveningQty, locale)} L`
-                              : "â€”"}
+                            {milkQuantityLabel(row.evening, locale)}
                           </td>
 
                           <td className="px-3 py-3 text-right font-bold text-[#008755]">
-                            {formatNumber(morningQty + eveningQty + otherQty, locale, {
-                              maximumFractionDigits: 2,
-                            })}{" "}
-                            L
+                            {morningQty == null && eveningQty == null && otherQty == null
+                              ? "—"
+                              : `${formatNumber((morningQty ?? 0) + (eveningQty ?? 0) + (otherQty ?? 0), locale, {
+                                  maximumFractionDigits: 2,
+                                })} L`}
                           </td>
 
                           <td className="px-3 py-3">

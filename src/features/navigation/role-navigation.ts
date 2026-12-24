@@ -73,7 +73,7 @@ export const roleNavigation: Record<AppRole, readonly RoleNavigationItem[]> = {
     { href: "/farmer", labelKey: "nav.farmerOverview", icon: "farmer" },
     { href: "/farmer/farms", labelKey: "nav.myFarms", icon: "farms" },
     { href: "/farmer/milk", labelKey: "nav.milkProduction", icon: "milk" },
-    { href: "/farmer/feed", labelKey: "nav.feedUsage", icon: "feed" },
+    { href: "/farmer/feed/records", labelKey: "nav.feedUsage", icon: "feed" },
   ],
 };
 

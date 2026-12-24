@@ -6,6 +6,7 @@ import {
   queryString,
 } from "@/features/admin/data";
 import type { AdminListResult } from "@/features/admin/types";
+import { withAdminCountryQuery } from "@/lib/admin-country";
 import { callLaravel, LaravelError } from "@/lib/auth/backend";
 import { getSessionToken } from "@/lib/auth/session";
 
@@ -62,7 +63,7 @@ export async function loadReportData(
 
   try {
     const { data, meta } = await callLaravel<AdminReportResult>(
-      `/reports/${encodeURIComponent(code)}?${query}`,
+      await withAdminCountryQuery(`/reports/${encodeURIComponent(code)}?${query}`),
       { token },
     );
 

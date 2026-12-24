@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, Upload, UserPlus } from "lucide-react";
+import { ArrowLeft, Check, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
@@ -61,6 +61,19 @@ export function UserCreateForm() {
   const toast = useToast();
 
   const [selectedRoles, setSelectedRoles] = useState<string[]>(["field_officer"]);
+  const [callingCode, setCallingCode] = useState("+977");
+  const [countries, setCountries] = useState<Array<{ code: string; name_en: string; calling_code: string }>>([]);
+
+  useEffect(() => {
+    void fetch("/api/public/countries", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: { countries?: Array<{ code: string; name_en: string; calling_code: string }> } | null) => {
+        const list = payload?.countries ?? [];
+        setCountries(list);
+        if (list[0]?.calling_code) setCallingCode(list.find((c) => c.code === "NP")?.calling_code ?? list[0].calling_code);
+      })
+      .catch(() => undefined);
+  }, []);
   const [state, formAction, isPending] = useActionState<
     ActionResponse<AdminUserDetail> | null,
     FormData
@@ -121,22 +134,11 @@ export function UserCreateForm() {
 
       <form action={formAction} className="space-y-6">
         <Card className="border border-line bg-surface p-6">
-          <div className="mb-6 flex items-start gap-6 border-b border-line pb-6">
-            <div className="flex flex-col items-center gap-2">
-              <span className="text-xs font-semibold text-muted">Avatar / Photo</span>
-              <div className="grid size-24 place-items-center rounded-2xl border-2 border-dashed border-line-strong bg-canvas/60 text-muted transition-colors hover:border-brand-500 hover:bg-brand-50/20">
-                <div className="flex flex-col items-center gap-1 text-[11px]">
-                  <Upload className="size-5 text-subtle" />
-                  <span>+ Upload</span>
-                </div>
-              </div>
-            </div>
-            <div className="flex-1">
-              <h2 className="text-sm font-bold text-ink">Basic Information</h2>
-              <p className="mt-0.5 text-xs text-muted">
-                Enter the user&apos;s primary contact details. The mobile number is used as the login identifier.
-              </p>
-            </div>
+          <div className="mb-6 border-b border-line pb-6">
+            <h2 className="text-sm font-bold text-ink">Basic Information</h2>
+            <p className="mt-0.5 text-xs text-muted">
+              Enter the user&apos;s primary contact details. The mobile number is used as the login identifier.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -154,6 +156,19 @@ export function UserCreateForm() {
                 className="h-10"
               />
             </FormField>
+
+            {countries.length > 1 && (
+              <FormField label={t("admin.columns.country")} htmlFor="user-country">
+                <Select id="user-country" value={callingCode} onChange={(e) => setCallingCode(e.target.value)}>
+                  {countries.map((country) => (
+                    <option key={country.code} value={country.calling_code}>
+                      {country.name_en} ({country.calling_code})
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            )}
+            <input type="hidden" name="calling_code" value={callingCode} />
 
             <FormField
               label={t("admin.users.mobileLabel")}

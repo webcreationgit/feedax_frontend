@@ -30,4 +30,22 @@ describe("ProfileMenu", () => {
     expect(screen.getByRole("menuitem", { name: "Account settings" })).toBeDisabled();
     expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeEnabled();
   });
+
+  it("opens farmer settings from the account menu", () => {
+    render(
+      <LanguageContext.Provider value={language}>
+        <ProfileMenu
+          name="Ram Bahadur"
+          profileHref="/farmer/profile"
+          settingsHref="/farmer/profile"
+          settingsLabel="Settings"
+        />
+      </LanguageContext.Provider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+
+    expect(screen.getByRole("menuitem", { name: "Profile" })).toBeEnabled();
+    expect(screen.getByRole("menuitem", { name: "Settings" })).toBeEnabled();
+  });
 });

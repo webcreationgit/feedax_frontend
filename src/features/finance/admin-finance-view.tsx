@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,7 @@ import { Select } from "@/components/ui/select";
 import { StatCard } from "@/components/ui/stat-card";
 import { TabStrip } from "@/components/ui/tabs";
 import { useTranslation } from "@/hooks/use-translation";
+import { readAdminCountryCookie } from "@/lib/admin-country-client";
 
 import { financeRequest } from "./finance-api";
 import { formatMoney, type FinanceCategory } from "./finance-types";
@@ -66,6 +67,11 @@ export function AdminFinanceView({ canManage }: { canManage: boolean }) {
   const [fromDate, setFromDate] = useState(monthStartIso);
   const [toDate, setToDate] = useState(todayIso);
   const [countryCode, setCountryCode] = useState("");
+
+  useEffect(() => {
+    const selected = readAdminCountryCookie();
+    setCountryCode(selected === "ALL" ? "" : selected);
+  }, []);
   const [categoryCode, setCategoryCode] = useState("");
 
   // Category modal
@@ -167,13 +173,6 @@ export function AdminFinanceView({ canManage }: { canManage: boolean }) {
             </FormField>
             <FormField label={isNe ? "अन्त्य मिति" : "To"} htmlFor="af-to">
               <Input id="af-to" type="date" value={toDate} max={todayIso} onChange={(e) => setToDate(e.target.value)} />
-            </FormField>
-            <FormField label={isNe ? "देश" : "Country"} htmlFor="af-country">
-              <Select id="af-country" value={countryCode} onChange={(e) => setCountryCode(e.target.value)}>
-                <option value="">{isNe ? "सबै देश" : "All Countries"}</option>
-                <option value="NP">Nepal (NPR)</option>
-                <option value="IN">India (INR)</option>
-              </Select>
             </FormField>
             <FormField label={isNe ? "शीर्षक" : "Category"} htmlFor="af-cat">
               <Select id="af-cat" value={categoryCode} onChange={(e) => setCategoryCode(e.target.value)}>

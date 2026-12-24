@@ -101,7 +101,7 @@ export function FarmerAnimalsQueryView({
             className="sm:w-56"
           />
         </AdminFilterField>
-        {farms.length > 0 && (
+        {farms.length > 1 && (
           <AdminFilterField label={t("admin.columns.farm")} htmlFor="farmer-animal-farm">
             <Select
               id="farmer-animal-farm"

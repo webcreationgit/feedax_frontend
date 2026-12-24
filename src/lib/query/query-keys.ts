@@ -26,6 +26,7 @@ export interface AdminFarmerListFilters {
   membershipStatus: string;
   farmerType: string;
   page: number;
+  countryCode?: string;
 }
 
 export interface FarmerAnimalListFilters {

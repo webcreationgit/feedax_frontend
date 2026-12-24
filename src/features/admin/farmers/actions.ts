@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { AdminActionResult, AdminFarmerDetail } from "@/features/admin/types";
 import { callLaravel, LaravelError } from "@/lib/auth/backend";
 import { getSessionToken } from "@/lib/auth/session";
-import { normalizeNepalMobile } from "@/lib/nepal-mobile";
+import { normalizeCountryMobile } from "@/lib/country-mobile";
 
 export async function createFarmerAction(
   _prevState: AdminActionResult<AdminFarmerDetail> | null,
@@ -18,9 +18,10 @@ export async function createFarmerAction(
 
   const full_name = String(formData.get("full_name") ?? "").trim();
   const mobileRaw = String(formData.get("mobile") ?? "").trim();
-  const mobile = normalizeNepalMobile(mobileRaw) ?? mobileRaw;
+  const callingCode = String(formData.get("calling_code") ?? "+977").trim() || "+977";
+  const mobile = normalizeCountryMobile(mobileRaw, callingCode) ?? mobileRaw;
   const altRaw = String(formData.get("alternate_mobile") ?? "").trim();
-  const alternate_mobile = altRaw ? (normalizeNepalMobile(altRaw) ?? altRaw) : undefined;
+  const alternate_mobile = altRaw ? (normalizeCountryMobile(altRaw, callingCode) ?? altRaw) : undefined;
   const email = String(formData.get("email") ?? "").trim() || undefined;
   const farmer_type = String(formData.get("farmer_type") ?? "").trim() || undefined;
   const preferred_language =
@@ -64,6 +65,7 @@ export async function createFarmerAction(
       body,
     });
     revalidatePath("/admin/farmers");
+    revalidatePath("/staff/farmers");
     return {
       success: true,
       message: message || "Farmer registered successfully.",
@@ -91,7 +93,9 @@ export async function updateFarmerAction(
 
   const body = {
     full_name: String(formData.get("full_name") ?? "").trim(),
-    alternate_mobile: altRaw ? (normalizeNepalMobile(altRaw) ?? altRaw) : null,
+    alternate_mobile: altRaw
+      ? (normalizeCountryMobile(altRaw, String(formData.get("calling_code") ?? "+977")) ?? altRaw)
+      : null,
     email: String(formData.get("email") ?? "").trim() || null,
     preferred_language:
       String(formData.get("preferred_language") ?? "").trim() || undefined,

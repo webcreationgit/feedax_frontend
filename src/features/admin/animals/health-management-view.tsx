@@ -26,6 +26,7 @@ import {
   useSoftFilterNavigation,
 } from "@/features/admin/admin-ui";
 import {
+  createDewormingFromOverviewAction,
   createHealthFromOverviewAction,
   createVaccinationFromOverviewAction,
 } from "@/features/admin/animals/actions";
@@ -38,6 +39,7 @@ import type {
   FarmerHealthFilters,
   FarmerHealthOverview,
   FarmerHealthRecord,
+  FarmerDeworming,
   FarmerOverviewResult,
   FarmerVaccination,
 } from "@/features/farmer/clinical";
@@ -61,11 +63,12 @@ const healthStatuses = [
   "chronic",
 ] as const;
 
-type HealthTab = "dashboard" | "records" | "add" | "vaccinations" | "history";
+type HealthTab = "dashboard" | "records" | "add" | "vaccinations" | "deworming" | "history";
 
 export function HealthManagementView({
   healthResult,
   vaccinationsResult,
+  dewormingsResult = { status: "ok", rows: [], total: 0, page: 1, lastPage: 1 },
   overdueVaccinations,
   upcomingVaccinations,
   vaccinationSchedules,
@@ -81,6 +84,7 @@ export function HealthManagementView({
 }: {
   healthResult: FarmerOverviewResult<FarmerHealthOverview>;
   vaccinationsResult: AdminListResult<FarmerVaccination>;
+  dewormingsResult?: AdminListResult<FarmerDeworming>;
   overdueVaccinations: FarmerVaccination[];
   upcomingVaccinations: FarmerVaccination[];
   vaccinationSchedules: AdminVaccinationSchedule[];
@@ -104,7 +108,9 @@ export function HealthManagementView({
   const resolvedTab: HealthTab =
     initialTab === "vaccinations" || vaxStatusFilter
       ? "vaccinations"
-      : initialTab === "history"
+      : initialTab === "deworming"
+        ? "deworming"
+        : initialTab === "history"
         ? "history"
         : initialTab === "add"
           ? "add"
@@ -119,6 +125,7 @@ export function HealthManagementView({
     measurementUnits[0] ? String(measurementUnits[0].id) : "",
   );
   const [showVaxForm, setShowVaxForm] = useState(false);
+  const [showDewormForm, setShowDewormForm] = useState(false);
   const [vaccineChoice, setVaccineChoice] = useState(
     vaccinationSchedules[0]?.vaccine_name ?? "other",
   );
@@ -165,6 +172,20 @@ export function HealthManagementView({
     const res = await createVaccinationFromOverviewAction(prev, fd);
     if (res.success) {
       setShowVaxForm(false);
+      toast.success(res.message);
+    } else {
+      toast.error(res.message);
+    }
+    return res;
+  }, null);
+
+  const [dewormState, dewormAction, dewormPending] = useActionState<
+    AdminActionResult | null,
+    FormData
+  >(async (prev, fd) => {
+    const res = await createDewormingFromOverviewAction(prev, fd);
+    if (res.success) {
+      setShowDewormForm(false);
       toast.success(res.message);
     } else {
       toast.error(res.message);
@@ -464,6 +485,7 @@ export function HealthManagementView({
               { id: "dashboard", label: "Overview" },
               { id: "records", label: "Health Records" },
               { id: "vaccinations", label: "Vaccines" },
+              { id: "deworming", label: "Deworming" },
               { id: "history", label: "Health History" },
             ] as const
           }
@@ -932,6 +954,97 @@ export function HealthManagementView({
                   </Card>
                 </div>
               )}
+            </div>
+          )}
+
+          {tab === "deworming" && (
+            <div className="space-y-4">
+              <div className="flex justify-end">
+                <Button type="button" size="sm" onClick={() => setShowDewormForm((p) => !p)}>
+                  <Plus className="mr-1.5 size-3.5" />
+                  {showDewormForm ? "Hide Form" : "Add Deworming"}
+                </Button>
+              </div>
+              {dewormState && (
+                <Alert tone={dewormState.success ? "success" : "danger"}>{dewormState.message}</Alert>
+              )}
+              {showDewormForm && (
+                <Card className="space-y-4 border border-line bg-surface p-5">
+                  <h2 className="text-sm font-bold text-ink">Record Deworming</h2>
+                  <form action={dewormAction} className="space-y-4">
+                    <FarmerFarmAnimalPicker
+                      farmers={pickerOptions.farmers}
+                      farms={pickerOptions.farms}
+                      animals={pickerOptions.animals}
+                      initialFarmerCode={filters.farmerCode}
+                      initialFarmCode={filters.farmCode}
+                      initialAnimalCode={filters.animalCode}
+                      activeAnimalsOnly
+                      requiredAnimal
+                      animalEmptyLabel="Select animal..."
+                    />
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      <FormField label="Product or medicine" htmlFor="dw_product" required>
+                        <Input id="dw_product" name="product_name" required />
+                      </FormField>
+                      <FormField label="Administration date" htmlFor="dw_date" required>
+                        <Input id="dw_date" name="administered_on" type="date" required defaultValue={todayStr} />
+                      </FormField>
+                      <FormField label="Dose (optional)" htmlFor="dw_dose">
+                        <Input id="dw_dose" name="dose_quantity" type="number" min="0" step="0.001" />
+                      </FormField>
+                      <FormField label="Dose unit (optional)" htmlFor="dw_unit">
+                        <Input id="dw_unit" name="dose_unit" />
+                      </FormField>
+                      <FormField label="Given by" htmlFor="dw_by">
+                        <Input id="dw_by" name="administered_by" />
+                      </FormField>
+                      <FormField label="Next due date" htmlFor="dw_due">
+                        <Input id="dw_due" name="next_due_date" type="date" />
+                      </FormField>
+                      <FormField label="Cost (optional)" htmlFor="dw_cost">
+                        <Input id="dw_cost" name="cost_amount" type="number" min="0" step="0.01" />
+                      </FormField>
+                      <FormField label="Notes" htmlFor="dw_notes">
+                        <Input id="dw_notes" name="notes" />
+                      </FormField>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <Button type="button" variant="ghost" onClick={() => setShowDewormForm(false)}>
+                        {t("common.cancel")}
+                      </Button>
+                      <Button type="submit" loading={dewormPending}>
+                        Save Deworming
+                      </Button>
+                    </div>
+                  </form>
+                </Card>
+              )}
+              <Card padded={false} className="overflow-hidden border border-line bg-surface">
+                {(dewormingsResult.status === "ok" ? dewormingsResult.rows : []).length === 0 ? (
+                  <EmptyState compact title="No deworming records yet." />
+                ) : (
+                  <div className="divide-y divide-line">
+                    {(dewormingsResult.status === "ok" ? dewormingsResult.rows : []).map((row) => (
+                      <div key={row.id} className="flex flex-wrap items-start justify-between gap-2 p-4">
+                        <div>
+                          <p className="font-semibold text-ink">{row.product_name}</p>
+                          <p className="text-xs text-muted">
+                            {row.animal_name || row.animal_code || "—"}
+                            {row.administered_on ? ` · ${formatBusinessDate(row.administered_on, locale)}` : ""}
+                          </p>
+                        </div>
+                        {row.deworming_status && (
+                          <RestronpStatusPill
+                            label={row.deworming_status}
+                            tone={statusToneForValue(row.deworming_status)}
+                          />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
             </div>
           )}
 

@@ -74,8 +74,21 @@ export function formatDateTime(
 
   if (Number.isNaN(date.getTime())) return "";
 
-  const enFormatted = new Intl.DateTimeFormat("en-GB", options).format(date);
-  return locale === "ne" ? toNepaliDigits(enFormatted) : enFormatted;
+  if (locale !== "ne") {
+    return new Intl.DateTimeFormat("en-GB", options).format(date);
+  }
+
+  const day = toNepaliDigits(date.getDate());
+  const month = AD_MONTHS_NE[date.getMonth()] ?? "";
+  const year = toNepaliDigits(date.getFullYear());
+  const datePart = `${day} ${month} ${year}`;
+  if (!options.timeStyle && !options.hour && !options.minute) {
+    return datePart;
+  }
+
+  const hours = date.getHours();
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  return `${datePart}, ${toNepaliDigits(hours)}:${toNepaliDigits(minutes)}`;
 }
 
 /**
@@ -110,6 +123,30 @@ export function formatBusinessDate(
     ...options,
     timeZone: "UTC",
   }).format(date);
+}
+
+/** Formats a YYYY-MM business month without timezone drift. */
+export function formatBusinessMonth(value: string, locale: Locale): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(value);
+  if (!match) return value;
+
+  const [, year, month] = match;
+  if (locale === "ne") {
+    const monthName = AD_MONTHS_NE[Number(month) - 1] ?? month;
+    return `${toNepaliDigits(year)} ${monthName}`;
+  }
+
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, 1));
+  return new Intl.DateTimeFormat("en-GB", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
+/** Rewrites YYYY-MM-DD dates inside notification and activity text. */
+export function formatEmbeddedBusinessDates(value: string, locale: Locale): string {
+  return value.replace(/\b(\d{4}-\d{2}-\d{2})\b/g, (iso) => formatBusinessDate(iso, locale));
 }
 
 export function formatDateByCalendar(

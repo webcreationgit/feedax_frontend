@@ -298,9 +298,9 @@ export function ReproductionManagementView({
       header: "Mother Animal",
       cell: (c) =>
         renderAnimalCell(
-          c.mother_animal?.animal_code,
-          c.mother_animal?.animal_name,
-          c.mother_animal?.farm,
+          c.mother_animal?.animal_code || c.animal_code,
+          c.mother_animal?.animal_name || c.animal_name,
+          c.mother_animal?.farm || c.farm,
         ),
     },
     {
@@ -876,6 +876,8 @@ export function ReproductionManagementView({
                             Mother:{" "}
                             {c.mother_animal?.animal_name ||
                               c.mother_animal?.animal_code ||
+                              c.animal_name ||
+                              c.animal_code ||
                               "—"}
                           </p>
                           <p className="capitalize text-muted">

@@ -39,6 +39,8 @@ import { usePathname } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
 
 import { LanguageSwitcher } from "@/components/common/language-switcher";
+import { Logo } from "@/components/common/logo";
+import { AdminCountrySelector } from "@/components/layout/admin-country-selector";
 import { AppHeader } from "@/components/layout/app-header";
 import { FarmerBottomNav } from "@/components/layout/farmer-bottom-nav";
 import { StreamingHeaderNotifications } from "@/components/layout/header-notifications";
@@ -59,7 +61,10 @@ import {
   type AdminNavIcon,
 } from "@/features/navigation/admin-navigation";
 import { farmerNavIcons } from "@/features/navigation/farmer-nav-icons";
-import { farmerNavigation } from "@/features/navigation/farmer-navigation";
+import {
+  farmerHeaderTitleKey,
+  farmerNavigation,
+} from "@/features/navigation/farmer-navigation";
 import {
   roleLabelKeys,
   visibleRoleNavigation,
@@ -123,10 +128,6 @@ interface DashboardShellProps {
   role?: AppRole;
   /** Authenticated user resolved from the HttpOnly session server-side. */
   user: AuthUser;
-  /** Public farmer code shown in the farmer sidebar identity card. */
-  farmerCode?: string | null;
-  /** Photo URL for the farmer identity card; initials are shown without one. */
-  farmerPhotoSrc?: string | null;
   /** Personal header notifications loaded server-side for the admin shell. */
   headerNotifications?: Promise<HeaderNotificationSummary>;
   /** Platform display/branding/maintenance settings loaded server-side. */
@@ -137,8 +138,6 @@ export function DashboardShell({
   children,
   role = "workspace",
   user,
-  farmerCode = null,
-  farmerPhotoSrc = null,
   headerNotifications,
   displaySettings = null,
 }: DashboardShellProps) {
@@ -152,6 +151,13 @@ export function DashboardShell({
   const isFarmer = role === "farmer";
   const canCollapse = isAdmin || isFarmer;
   const roleLabel = t(roleLabelKeys[role]);
+  const panelLabel = isAdmin
+    ? t("nav.adminPanel")
+    : isFarmer
+      ? t("nav.farmerPanel")
+      : role === "staff"
+        ? t("nav.staffPanel")
+        : undefined;
 
   // Permission-gated destinations (staff area) are filtered against the
   // session permissions; the workspace preview is filtered by area access.
@@ -213,6 +219,12 @@ export function DashboardShell({
               icon: farmerNavIcons[item.icon],
               badge: item.planned ? t("farmer.nav.soon") : undefined,
               onSelect: item.action === "logout" ? () => void logout() : undefined,
+              children: item.children?.map((child) => ({
+                href: child.href,
+                label: t(child.labelKey),
+                icon: farmerNavIcons[child.icon],
+                badge: child.planned ? t("farmer.nav.soon") : undefined,
+              })),
             })),
           }))
         : [
@@ -254,29 +266,6 @@ export function DashboardShell({
     </div>
   );
 
-  /** Farmer identity card: photo or initials, name and public farmer code. */
-  const farmerIdentity = (
-    <div className={cn("shrink-0", collapsed ? "px-1 pt-3" : "px-3 pt-3")}>
-      <Link
-        href="/farmer/profile"
-        className={cn(
-          "flex items-center gap-2.5 rounded-control border border-line bg-canvas transition-colors hover:bg-line/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/50",
-          collapsed ? "justify-center p-2" : "p-2.5",
-        )}
-      >
-        <Avatar name={user.name} src={farmerPhotoSrc} size="md" />
-        <div className={collapsed ? "sr-only" : "min-w-0"}>
-          <p className="truncate text-sm font-semibold text-ink">
-            {user.name}
-          </p>
-          <p className="truncate text-xs text-muted">
-            {farmerCode ? `${t("farmer.nav.farmerId")} · ${farmerCode}` : roleLabel}
-          </p>
-        </div>
-      </Link>
-    </div>
-  );
-
   const notificationPlaceholder = (
     <IconButton label={t("header.notifications")} disabled>
       <Bell aria-hidden="true" />
@@ -305,7 +294,24 @@ export function DashboardShell({
           </Link>
         </Tooltip>
       )}
+      {isAdmin ? <AdminCountrySelector /> : null}
       <LanguageSwitcher />
+      {isFarmer ? (
+        <Link
+          href="/farmer/assistant"
+          aria-current={pathname.startsWith("/farmer/assistant") ? "page" : undefined}
+          className={cn(
+            "inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/50 sm:px-3",
+            pathname.startsWith("/farmer/assistant")
+              ? "bg-brand-700 text-white"
+              : "bg-brand-50 text-brand-800 hover:bg-brand-100",
+          )}
+        >
+          <Bot className="size-4 shrink-0" aria-hidden="true" />
+          <span className="hidden md:inline">{t("farmer.nav.assistant")}</span>
+          <span className="md:hidden">AI</span>
+        </Link>
+      ) : null}
       {headerNotifications ? (
         <Suspense fallback={notificationPlaceholder}>
           <StreamingHeaderNotifications
@@ -318,6 +324,8 @@ export function DashboardShell({
         <ProfileMenu
           name={user.name}
           profileHref={isFarmer ? "/farmer/profile" : undefined}
+          settingsHref={isFarmer ? "/farmer/profile" : undefined}
+          settingsLabel={isFarmer ? t("farmer.nav.settings") : undefined}
         />
       ) : (
         <Avatar name={user.name} size="sm" className="hidden sm:inline-grid" />
@@ -326,6 +334,7 @@ export function DashboardShell({
   );
 
   const logoSrc = displaySettings?.has_company_logo ? "/api/photos/settings/logo" : null;
+  const homeHref = isAdmin ? "/admin" : isFarmer ? "/farmer" : role === "staff" ? "/staff" : "/";
   const maintenanceActive = Boolean(displaySettings?.maintenance_mode);
   const maintenanceText =
     locale === "ne"
@@ -335,32 +344,27 @@ export function DashboardShell({
         "Platform maintenance mode is currently active.";
 
   return (
-    <div className="min-h-dvh overflow-x-hidden bg-canvas">
+    <div className="flex h-dvh overflow-hidden bg-canvas">
       <aside
-        className={`fixed inset-y-0 left-0 z-40 hidden border-r border-line transition-[width] duration-200 lg:block ${
-          canCollapse && collapsed ? "w-20" : "w-64"
-        }`}
+        className={`hidden h-full shrink-0 border-r transition-[width] duration-200 lg:block ${
+          isFarmer ? "border-brand-100" : "border-line"
+        } ${canCollapse && collapsed ? "w-20" : "w-64"}`}
       >
         <Sidebar
           sections={sections}
-          homeHref={isAdmin ? "/admin" : isFarmer ? "/farmer" : "/"}
+          homeHref={homeHref}
           navLabel={t("nav.main")}
-          identity={isFarmer ? farmerIdentity : undefined}
-          /** The farmer identity card sits at the top and the header already
-           * carries the language switcher, so no duplicate footer control. */
           footer={isFarmer ? undefined : userFooter}
           collapsed={canCollapse && collapsed}
           platformName={displaySettings?.platform_name}
           companyName={displaySettings?.company_name}
           logoSrc={logoSrc}
+          variant={isFarmer ? "farmer" : "default"}
+          panelLabel={panelLabel}
         />
       </aside>
 
-      <div
-        className={`transition-[padding] duration-200 ${
-          canCollapse && collapsed ? "lg:pl-20" : "lg:pl-64"
-        }`}
-      >
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <AppHeader
           onMenuClick={() => setMobileOpen(true)}
           menuLabel={t("header.openNavigation")}
@@ -373,6 +377,10 @@ export function DashboardShell({
             collapsed ? t("header.expandSidebar") : t("header.collapseSidebar")
           }
           actions={headerActions}
+          className={cn(
+            "shrink-0",
+            isFarmer ? "border-brand-100 bg-white/90 shadow-sm" : undefined,
+          )}
         >
           {isAdmin ? (
             <Breadcrumbs
@@ -381,9 +389,26 @@ export function DashboardShell({
               className="hidden md:block"
             />
           ) : isFarmer ? (
-            <span className="truncate text-sm font-semibold text-ink">
-              {locale === "ne" ? `नमस्ते, ${user.name}` : `Welcome, ${user.name}`}
-            </span>
+            <>
+              <Link
+                href="/farmer"
+                aria-label={`${displaySettings?.platform_name ?? "FEEDAX – MERO KISAN"} · ${panelLabel}`}
+                className="inline-flex items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 lg:hidden"
+              >
+                <Logo
+                  dense
+                  platformName={displaySettings?.platform_name}
+                  companyName={displaySettings?.company_name}
+                  logoSrc={logoSrc}
+                />
+                <span className="max-w-[7.5rem] truncate text-sm font-semibold text-ink">
+                  {panelLabel}
+                </span>
+              </Link>
+              <span className="hidden truncate text-sm font-semibold text-ink lg:inline">
+                {t(farmerHeaderTitleKey(pathname))}
+              </span>
+            </>
           ) : (
             <span className="truncate text-sm font-semibold text-ink">
               {locale === "ne" ? `नमस्ते, ${user.name}` : `Welcome, ${user.name}`}
@@ -393,7 +418,7 @@ export function DashboardShell({
 
         <main
           className={cn(
-            "mx-auto w-full max-w-[1400px] px-3 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8",
+            "panel-scroll mx-auto min-h-0 w-full max-w-[1400px] flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8",
             isFarmer && "pb-24 lg:pb-8",
           )}
         >
@@ -427,8 +452,9 @@ export function DashboardShell({
         >
           <Sidebar
             sections={sections}
-            homeHref={isAdmin ? "/admin" : "/"}
+            homeHref={homeHref}
             navLabel={t("nav.main")}
+            panelLabel={panelLabel}
             onNavigate={() => setMobileOpen(false)}
             closeButton={
               <IconButton

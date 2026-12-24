@@ -140,8 +140,13 @@ export function FarmerReproductionView({
   );
 
   const farmAnimals = useMemo(() => {
-    if (!formFarmCode) return pickerOptions.animals;
-    return pickerOptions.animals.filter((a) => a.farm_code === formFarmCode);
+    const eligible = pickerOptions.animals.filter(
+      (a) =>
+        a.gender === "female" &&
+        (a.animal_status === "active" || !a.animal_status),
+    );
+    if (!formFarmCode) return eligible;
+    return eligible.filter((a) => a.farm_code === formFarmCode);
   }, [formFarmCode, pickerOptions.animals]);
 
   const selectedMotherAnimal = useMemo(() => {
@@ -842,7 +847,10 @@ export function FarmerReproductionView({
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
                 {calvings.map((calv) => {
-                  const motherCode = calv.mother_animal?.animal_code ?? "";
+                  const motherCode =
+                    calv.mother_animal?.animal_code || calv.animal_code || "";
+                  const motherName =
+                    calv.mother_animal?.animal_name || calv.animal_name || motherCode;
                   return (
                     <div
                       key={calv.id}
@@ -851,7 +859,7 @@ export function FarmerReproductionView({
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="font-bold text-ink">
-                            {calv.mother_animal?.animal_name || motherCode || "—"}
+                            {motherName || "—"}
                           </p>
                           <p className="text-xs text-muted">
                             {calv.calving_date
@@ -895,10 +903,7 @@ export function FarmerReproductionView({
                                 type: "calving",
                                 id: calv.id,
                                 animalCode: motherCode,
-                                label:
-                                  calv.mother_animal?.animal_name ||
-                                  motherCode ||
-                                  "Calving",
+                                label: motherName || "Calving",
                               })
                             }
                             aria-label={t("farmer.panel.delete")}

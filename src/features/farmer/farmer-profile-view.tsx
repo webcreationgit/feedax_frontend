@@ -75,7 +75,10 @@ export function FarmerProfileView({
     },
     {
       label: t("admin.settings.language"),
-      value: (farmer.preferred_language ?? "ne").toUpperCase(),
+      value:
+        (farmer.preferred_language ?? "ne").toLowerCase().startsWith("en")
+          ? "English"
+          : "नेपाली",
     },
     {
       label: t("dash.profile.membership"),
@@ -118,7 +121,7 @@ export function FarmerProfileView({
       icon: <Wheat aria-hidden="true" />,
       label: t("farmer.nav.feed"),
       value: null,
-      href: "/farmer/feed",
+      href: "/farmer/feed/records",
     },
   ];
 

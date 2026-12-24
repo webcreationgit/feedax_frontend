@@ -132,11 +132,7 @@ export function FeedManagementView({
       ongoingFilter,
   );
   const resolvedInitialTab: FeedTabKey =
-    initialTab === "history"
-      ? "history"
-      : initialTab === "records" || hasRecordFilter
-        ? "records"
-        : "dashboard";
+    initialTab === "history" ? "history" : "records";
 
   const [tab, setTab] = useState<FeedTabKey>(resolvedInitialTab);
   const [showCreate, setShowCreate] = useState(false);
@@ -705,114 +701,30 @@ export function FeedManagementView({
     <div className="space-y-4 font-['Nunito',sans-serif]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-1.5">
-            <h1 className="text-xl font-bold text-ink">{t("admin.feed.title")}</h1>
-            <InfoHint
-              text="Daily overview and easy tracking of feed given to animals, groups, and farms"
-              position="bottom"
-            />
-          </div>
-          <p className="text-xs text-muted">{t("admin.feed.description")}</p>
+          <h1 className="text-xl font-bold text-ink">
+            {locale === "ne" ? "दाना अभिलेख" : "Feeding Records"}
+          </h1>
+          <p className="text-xs text-muted">
+            {locale === "ne"
+              ? "फार्म र पशुको पुष्टि भएका दाना, पूरक आहार र घाँस उपभोग अभिलेखहरू।"
+              : "Centralized feeding consumption history across farms, animal groups, and individual animals."}
+          </p>
         </div>
 
-        {canWrite && (tab === "dashboard" || tab === "records" || tab === "history" || tab === "units") ? (
-          <Tooltip content="Add a new daily feeding record">
-            <Link
-              href={createRecordHref}
-              className={buttonStyles({ className: "bg-brand-800 text-white hover:bg-brand-900" })}
-            >
-              <Plus className="mr-1.5 size-4" />
-              Add Feed Record
-            </Link>
-          </Tooltip>
-        ) : allowCatalogManage && tab !== "units" ? (
-          <Button
-            type="button"
-            onClick={() => setShowCreate((prev) => !prev)}
-            className="bg-brand-800 text-white hover:bg-brand-900"
+        {canWrite && (
+          <Link
+            href={createRecordHref}
+            className={buttonStyles({ size: "sm" })}
           >
-            <Plus className="mr-1.5 size-4" />
-            {tab === "products"
-              ? t("admin.feed.newProduct")
-              : tab === "categories"
-                ? t("admin.feed.newCategory")
-                : "New Brand"}
-          </Button>
-        ) : null}
+            <Plus className="size-4" />
+            {locale === "ne" ? "दाना अभिलेख थप्नुहोस्" : "Add Feeding Record"}
+          </Link>
+        )}
       </div>
 
       {feedback && (
         <Alert tone={feedback.ok ? "success" : "danger"}>{feedback.text}</Alert>
       )}
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border border-line bg-surface p-4">
-          <div className="flex items-center gap-1.5">
-            <p className="text-xs text-muted">Animals Fed Today</p>
-            <InfoHint text="Animals currently receiving an active feed plan" />
-          </div>
-          <p className="mt-1 text-lg font-bold text-brand-600">
-            {formatNumber(overviewSummary?.animals_receiving_feed ?? 0, locale)}
-          </p>
-        </Card>
-        <Card className="border border-line bg-surface p-4">
-          <div className="flex items-center gap-1.5">
-            <p className="text-xs text-muted">Total Feed Plans</p>
-            <InfoHint text="All current and past feed records saved across farms" />
-          </div>
-          <p className="mt-1 text-lg font-bold text-ink">
-            {formatNumber(overviewSummary?.total_records ?? 0, locale)}
-          </p>
-        </Card>
-        <Card className="border border-line bg-surface p-4">
-          <div className="flex items-center gap-1.5">
-            <p className="text-xs text-muted">Active Feed Plans</p>
-            <InfoHint text="Feed schedules running right now (no end date yet)" />
-          </div>
-          <p className="mt-1 text-lg font-bold text-ink">
-            {formatNumber(overviewSummary?.ongoing_records ?? 0, locale)}
-          </p>
-        </Card>
-        <Card className="border border-line bg-surface p-4">
-          <div className="flex items-center gap-1.5">
-            <p className="text-xs text-muted">Farms Feeding</p>
-            <InfoHint text="Farms that currently have active feeding schedules" />
-          </div>
-          <p className="mt-1 text-lg font-bold text-ink">
-            {formatNumber(overviewSummary?.farms_using_feed ?? 0, locale)}
-          </p>
-        </Card>
-      </div>
-
-      <TabStrip
-        ariaLabel={t("admin.feed.title")}
-        items={tabItems}
-        value={tab}
-        onChange={(next) => {
-          setTab(next);
-          setShowCreate(false);
-        }}
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        <Link
-          href="/admin/feed/catalog"
-          className="rounded-control border border-brand-800 bg-surface px-3 py-1.5 text-sm font-bold text-brand-800 hover:bg-brand-50"
-        >
-          Product Catalog
-        </Link>
-        <Link
-          href="/admin/feed/catalog#brands"
-          className="rounded-control border border-brand-800 bg-surface px-3 py-1.5 text-sm font-bold text-brand-800 hover:bg-brand-50"
-        >
-          Brands ({brands.length})
-        </Link>
-        <Link
-          href="/admin/feed/catalog#categories"
-          className="rounded-control border border-brand-800 bg-surface px-3 py-1.5 text-sm font-bold text-brand-800 hover:bg-brand-50"
-        >
-          Categories ({categories.length})
-        </Link>
-      </div>
 
       {tab === "dashboard" && (
         <div className="grid gap-5 lg:grid-cols-3">

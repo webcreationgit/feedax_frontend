@@ -106,20 +106,39 @@ export function FeedProductForm({
     return res;
   }, null);
 
-  const feedaxBrand = brands.find((b) => b.brand_type === "feedax") ?? brands[0];
+  const inferType = (): "feed" | "supplement" | "forage" => {
+    if (product?.product_type) return product.product_type;
+    const kind = product?.category?.kind;
+    if (kind === "supplement" || kind === "mineral") return "supplement";
+    if (kind === "green_fodder" || kind === "dry_fodder") return "forage";
+    return "feed";
+  };
+
+  const [productType, setProductType] = useState<"feed" | "supplement" | "forage">(inferType);
   const [brandList, setBrandList] = useState(brands);
   const [categoryList, setCategoryList] = useState(categories);
   const [brandId, setBrandId] = useState(
-    product?.brand?.id
-      ? String(product.brand.id)
-      : feedaxBrand
-        ? String(feedaxBrand.id)
-        : "",
+    product?.brand?.id ? String(product.brand.id) : "",
   );
   const [categoryId, setCategoryId] = useState(
     product?.category?.id ? String(product.category.id) : "",
   );
   const [quickAdd, setQuickAdd] = useState<"brand" | "category" | null>(null);
+
+  const filteredCategories = categoryList.filter((c) => {
+    if (!c.is_active) return false;
+    if (c.product_type) return c.product_type === productType;
+    if (productType === "supplement") return c.kind === "supplement" || c.kind === "mineral";
+    if (productType === "forage") return c.kind === "green_fodder" || c.kind === "dry_fodder";
+    return !["supplement", "mineral", "green_fodder", "dry_fodder"].includes(c.kind ?? "");
+  });
+  const [compatibleUnitIds, setCompatibleUnitIds] = useState<number[]>(
+    product?.compatible_unit_ids?.length
+      ? product.compatible_unit_ids
+      : product?.standard_unit?.id
+        ? [product.standard_unit.id]
+        : [],
+  );
 
   function handleBrandCreated(brand: AdminBrand) {
     setBrandList((current) =>
@@ -143,6 +162,8 @@ export function FeedProductForm({
     router.refresh();
   }
 
+  const refPrices = product?.reference_prices ?? {};
+
   return (
     <div className="space-y-5">
       <FormHeader
@@ -150,12 +171,16 @@ export function FeedProductForm({
           product
             ? isNe
               ? `उत्पादन सम्पादन: ${product.product_name}`
-              : `Edit product: ${product.product_name}`
+              : `Edit Product: ${product.product_name}`
             : isNe
-              ? "नयाँ FEEDAX उत्पादन"
-              : "Add FEEDAX product"
+              ? "नयाँ उत्पादन थप्नुहोस्"
+              : "Add Product"
         }
-        subtitle={isNe ? "उत्पादन विवरण भर्नुहोस्।" : "Enter the product details."}
+        subtitle={
+          isNe
+            ? "FEEDAX, अन्य ब्रान्ड वा स्थानीय दाना, पूरक आहार र घाँस उत्पादन दर्ता गर्नुहोस्।"
+            : "Centralized catalog for FEEDAX, other brands, and local Feed, Supplement, and Forage products."
+        }
         backHref="/admin/feed/catalog"
       />
 
@@ -166,191 +191,327 @@ export function FeedProductForm({
       )}
 
       <Card>
-        <form action={action} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <form action={action} className="space-y-6">
           {product && <input type="hidden" name="id" value={product.id} />}
-          <FormField label={isNe ? "उत्पादन नाम (अंग्रेजी)" : "Product name (English)"} htmlFor="fp-name" required>
-            <Input id="fp-name" name="product_name" defaultValue={product?.product_name ?? ""} required />
-          </FormField>
-          <FormField label={isNe ? "उत्पादन नाम (नेपाली)" : "Product name (Nepali)"} htmlFor="fp-name-ne">
-            <Input id="fp-name-ne" name="product_name_ne" defaultValue={product?.product_name_ne ?? ""} />
-          </FormField>
-          <FormField label={isNe ? "उत्पादन कोड" : "Product code"} htmlFor="fp-code">
-            <Input id="fp-code" name="product_code" defaultValue={product?.product_code ?? ""} />
-          </FormField>
-          <FormField label={isNe ? "ब्रान्ड" : "Brand"} htmlFor="fp-brand">
-            <div className="flex items-stretch gap-2">
-              <div className="min-w-0 flex-1">
-                <Select
-                  id="fp-brand"
-                  name="brand_id"
-                  value={brandId}
-                  onChange={(event) => setBrandId(event.target.value)}
+
+          {/* Section 1: Product Type */}
+          <section className="space-y-3">
+            <h2 className="border-b border-line pb-1.5 text-sm font-bold text-ink">
+              {isNe ? "१. उत्पादन प्रकार" : "1. Product Type"}
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {(
+                [
+                  ["feed", isNe ? "दाना (Feed)" : "Feed"],
+                  ["supplement", isNe ? "पूरक आहार (Supplement)" : "Supplement"],
+                  ["forage", isNe ? "घाँस तथा चारा (Forage)" : "Forage"],
+                ] as const
+              ).map(([value, label]) => (
+                <label
+                  key={value}
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+                    productType === value
+                      ? "border-brand-600 bg-brand-50 text-brand-800"
+                      : "border-line bg-surface text-ink hover:bg-canvas"
+                  }`}
                 >
-                  {brandList.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.brand_name}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                className="size-10 shrink-0 border border-line"
-                aria-label={isNe ? "नयाँ ब्रान्ड थप्नुहोस्" : "Add new brand"}
-                title={isNe ? "नयाँ ब्रान्ड थप्नुहोस्" : "Add new brand"}
-                onClick={() => setQuickAdd("brand")}
-              >
-                <Plus className="size-4" />
-              </Button>
-            </div>
-          </FormField>
-          <FormField label={isNe ? "कोटी" : "Category"} htmlFor="fp-cat" required>
-            <div className="flex items-stretch gap-2">
-              <div className="min-w-0 flex-1">
-                <Select
-                  id="fp-cat"
-                  name="category_id"
-                  value={categoryId}
-                  onChange={(event) => setCategoryId(event.target.value)}
-                  required
-                >
-                  <option value="">{isNe ? "छान्नुहोस्" : "Select"}</option>
-                  {categoryList
-                    .filter((c) => c.is_active)
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {isNe ? c.name_ne : c.name_en} ({c.kind})
-                      </option>
-                    ))}
-                </Select>
-              </div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                className="size-10 shrink-0 border border-line"
-                aria-label={isNe ? "नयाँ कोटी थप्नुहोस्" : "Add new category"}
-                title={isNe ? "नयाँ कोटी थप्नुहोस्" : "Add new category"}
-                onClick={() => setQuickAdd("category")}
-              >
-                <Plus className="size-4" />
-              </Button>
-            </div>
-          </FormField>
-          <FormField label={isNe ? "मापन इकाई" : "Measurement unit"} htmlFor="fp-unit" required>
-            <Select
-              id="fp-unit"
-              name="standard_unit_id"
-              defaultValue={
-                product?.standard_unit?.id
-                  ? String(product.standard_unit.id)
-                  : units[0]
-                    ? String(units[0].id)
-                    : ""
-              }
-              required
-            >
-              {units.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {isNe ? u.unit_name_ne : u.unit_name_en} ({u.unit_symbol})
-                </option>
-              ))}
-            </Select>
-          </FormField>
-          <FormField label={isNe ? "प्याकेजिङ जानकारी" : "Packaging info"} htmlFor="fp-pack">
-            <Input
-              id="fp-pack"
-              name="packaging_info"
-              defaultValue={product?.packaging_info ?? ""}
-              placeholder="25 kg bag / 1 L bottle"
-            />
-          </FormField>
-          <FormField label={isNe ? "क्रम" : "Display order"} htmlFor="fp-order">
-            <Input
-              id="fp-order"
-              name="display_order"
-              type="number"
-              min="0"
-              defaultValue={product?.display_order ?? ""}
-            />
-          </FormField>
-          <FormField label={isNe ? "स्थिति" : "Status"} htmlFor="fp-active">
-            <Select
-              id="fp-active"
-              name="is_active"
-              defaultValue={product ? (product.is_active ? "1" : "0") : "1"}
-            >
-              <option value="1">{isNe ? "सक्रिय" : "Active"}</option>
-              <option value="0">{isNe ? "निष्क्रिय" : "Inactive"}</option>
-            </Select>
-          </FormField>
-          <FormField
-            label={isNe ? "तस्वीर" : "Product image"}
-            htmlFor="fp-image"
-            className="sm:col-span-2 lg:col-span-3"
-          >
-            <FileUpload
-              id="fp-image"
-              name="image"
-              accept="image/jpeg,image/png,image/webp"
-              maxSizeMB={2}
-              label={isNe ? "तस्वीर यहाँ तान्नुहोस्" : "Drop your image here"}
-              hint={isNe ? "PNG, JPG वा WebP (अधिकतम २ MB)" : "PNG, JPG or WebP (max 2 MB)"}
-              buttonLabel={isNe ? "तस्वीर छान्नुहोस्" : "Select image"}
-              removeLabel={isNe ? "तस्वीर हटाउनुहोस्" : "Remove image"}
-              existingPreviewUrl={
-                product?.image_path ? `/api/feed-products/${product.id}/image` : null
-              }
-              existingAlt={product?.product_name ?? "Product image"}
-            />
-          </FormField>
-          <div className="sm:col-span-2 lg:col-span-3">
-            <p className="mb-1.5 text-xs font-semibold text-ink">
-              {isNe ? "लागू पशु प्रजातिहरू" : "Applicable animal species"}
-            </p>
-            <div className="flex flex-wrap gap-3">
-              {speciesOptions.map((species) => (
-                <label key={species} className="inline-flex items-center gap-1.5 text-sm text-ink">
                   <input
-                    type="checkbox"
-                    name="applicable_species"
-                    value={species}
-                    defaultChecked={
-                      product
-                        ? (product.applicable_species ?? []).includes(species) ||
-                          (species === "cow" && (product.applicable_species ?? []).includes("cattle"))
-                        : false
-                    }
+                    type="radio"
+                    name="product_type"
+                    value={value}
+                    checked={productType === value}
+                    onChange={() => {
+                      setProductType(value);
+                      setCategoryId("");
+                    }}
                     className="size-4 accent-brand-600"
                   />
-                  {species}
+                  {label}
                 </label>
               ))}
             </div>
-          </div>
-          <FormField label={isNe ? "स्वीकृत प्रयोग जानकारी" : "Approved usage information"} htmlFor="fp-usage">
-            <Textarea id="fp-usage" name="approved_usage" rows={2} defaultValue={product?.approved_usage ?? ""} />
-          </FormField>
-          <FormField label={isNe ? "विवरण (नेपाली)" : "Description (Nepali)"} htmlFor="fp-dne">
-            <Textarea id="fp-dne" name="description_ne" rows={2} defaultValue={product?.description_ne ?? ""} />
-          </FormField>
-          <FormField label={isNe ? "विवरण (अंग्रेजी)" : "Description (English)"} htmlFor="fp-den">
-            <Textarea id="fp-den" name="description_en" rows={2} defaultValue={product?.description_en ?? ""} />
-          </FormField>
-          <p className="text-xs text-muted sm:col-span-2 lg:col-span-3">
-            {isNe
-              ? "पोषण मूल्य, मात्रा वा चिकित्सकीय दाबी नरच्नुहोस्; स्वीकृत जानकारी मात्र लेख्नुहोस्।"
-              : "Do not invent nutritional values, dosages or medical claims; enter only approved information."}
-          </p>
-          <div className="flex items-center justify-end gap-2 border-t border-line pt-4 sm:col-span-2 lg:col-span-3">
+          </section>
+
+          {/* Section 2: Basic Information */}
+          <section className="space-y-3">
+            <h2 className="border-b border-line pb-1.5 text-sm font-bold text-ink">
+              {isNe ? "२. आधारभूत विवरण" : "2. Basic Information"}
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <FormField label={isNe ? "उत्पादन नाम (नेपाली)" : "Product Name (Nepali)"} htmlFor="fp-name-ne" required>
+                <Input id="fp-name-ne" name="product_name_ne" defaultValue={product?.product_name_ne ?? product?.product_name ?? ""} required />
+              </FormField>
+              <FormField label={isNe ? "उत्पादन नाम (अंग्रेजी - ऐच्छिक)" : "Product Name (English - Optional)"} htmlFor="fp-name">
+                <Input id="fp-name" name="product_name" defaultValue={product?.product_name ?? ""} />
+              </FormField>
+              <FormField label={isNe ? "उत्पादन कोड (ऐच्छिक)" : "Product Code (Optional)"} htmlFor="fp-code">
+                <Input id="fp-code" name="product_code" defaultValue={product?.product_code ?? ""} />
+              </FormField>
+              <FormField label={isNe ? "कोटी (ऐच्छिक)" : "Category (Optional)"} htmlFor="fp-cat">
+                <div className="flex items-stretch gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Select
+                      id="fp-cat"
+                      name="category_id"
+                      value={categoryId}
+                      onChange={(event) => setCategoryId(event.target.value)}
+                    >
+                      <option value="">{isNe ? "-- कोटी छैन (ऐच्छिक) --" : "-- No Category (Optional) --"}</option>
+                      {filteredCategories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {isNe ? c.name_ne : c.name_en}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="icon"
+                    className="size-10 shrink-0 border border-line"
+                    aria-label={isNe ? "नयाँ कोटी थप्नुहोस्" : "Add new category"}
+                    onClick={() => setQuickAdd("category")}
+                  >
+                    <Plus className="size-4" />
+                  </Button>
+                </div>
+              </FormField>
+              <FormField label={isNe ? "ब्रान्ड (ऐच्छिक)" : "Brand (Optional)"} htmlFor="fp-brand">
+                <div className="flex items-stretch gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Select
+                      id="fp-brand"
+                      name="brand_id"
+                      value={brandId}
+                      onChange={(event) => setBrandId(event.target.value)}
+                    >
+                      <option value="">{isNe ? "-- ब्रान्ड छैन / स्थानीय --" : "-- Unbranded / Local --"}</option>
+                      {brandList.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.brand_name}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="icon"
+                    className="size-10 shrink-0 border border-line"
+                    aria-label={isNe ? "नयाँ ब्रान्ड थप्नुहोस्" : "Add new brand"}
+                    onClick={() => setQuickAdd("brand")}
+                  >
+                    <Plus className="size-4" />
+                  </Button>
+                </div>
+              </FormField>
+            </div>
+          </section>
+
+          {/* Section 3: Measurement & Packaging */}
+          <section className="space-y-3">
+            <h2 className="border-b border-line pb-1.5 text-sm font-bold text-ink">
+              {isNe ? "३. मापन र प्याकेजिङ" : "3. Measurement & Packaging"}
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <FormField label={isNe ? "आधारभूत मापन इकाई" : "Default Measurement Unit"} htmlFor="fp-unit" required>
+                <Select
+                  id="fp-unit"
+                  name="standard_unit_id"
+                  defaultValue={product?.standard_unit?.id ? String(product.standard_unit.id) : ""}
+                  required
+                >
+                  <option value="">{isNe ? "मापन इकाई छान्नुहोस्" : "Select measurement unit"}</option>
+                  {units.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {isNe ? u.unit_name_ne : u.unit_name_en} ({u.unit_symbol})
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            </div>
+            <FormField
+              label={isNe ? "मिल्ने मापन इकाई (ऐच्छिक)" : "Compatible Measurement Units (Optional)"}
+              htmlFor="fp-compatible-units"
+            >
+              <div id="fp-compatible-units" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {units.map((u) => {
+                  const checked = compatibleUnitIds.includes(u.id);
+                  return (
+                    <label key={u.id} className="flex items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 py-2 text-sm">
+                      <input
+                        type="checkbox"
+                        name="compatible_unit_ids"
+                        value={u.id}
+                        checked={checked}
+                        onChange={(event) =>
+                          setCompatibleUnitIds((current) =>
+                            event.target.checked
+                              ? [...current, u.id]
+                              : current.filter((id) => id !== u.id),
+                          )
+                        }
+                        className="size-4 accent-brand-600"
+                      />
+                      {isNe ? u.unit_name_ne : u.unit_name_en} ({u.unit_symbol})
+                    </label>
+                  );
+                })}
+              </div>
+            </FormField>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <FormField label={isNe ? "प्याकेज प्रकार (ऐच्छिक)" : "Package Type (Optional)"} htmlFor="fp-ptype">
+                <Select id="fp-ptype" name="package_type" defaultValue={product?.package_type ?? ""}>
+                  <option value="">{isNe ? "-- छान्नुहोस् --" : "-- None --"}</option>
+                  <option value="bag">{isNe ? "बोरा (Bag)" : "Bag"}</option>
+                  <option value="sack">{isNe ? "थैलो (Sack)" : "Sack"}</option>
+                  <option value="bottle">{isNe ? "बोतल (Bottle)" : "Bottle"}</option>
+                  <option value="pouch">{isNe ? "पाउच (Pouch)" : "Pouch"}</option>
+                  <option value="bucket">{isNe ? "बाल्टिन (Bucket)" : "Bucket"}</option>
+                  <option value="bundle">{isNe ? "मुठा (Bundle)" : "Bundle"}</option>
+                </Select>
+              </FormField>
+              <FormField label={isNe ? "प्याकेज परिमाण (ऐच्छिक)" : "Package Quantity"} htmlFor="fp-psize">
+                <Input
+                  id="fp-psize"
+                  name="pack_size"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="e.g. 25"
+                  defaultValue={product?.pack_size ?? ""}
+                />
+              </FormField>
+              <FormField label={isNe ? "प्याकेज इकाई" : "Package Unit"} htmlFor="fp-punit">
+                <Select
+                  id="fp-punit"
+                  name="pack_unit_id"
+                  defaultValue={product?.pack_unit?.id ? String(product.pack_unit.id) : ""}
+                >
+                  <option value="">{isNe ? "-- छान्नुहोस् --" : "-- Select unit --"}</option>
+                  {units.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.unit_symbol} ({isNe ? u.unit_name_ne : u.unit_name_en})
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            </div>
+            {product?.packaging_info && (
+              <input type="hidden" name="packaging_info" value={product.packaging_info} />
+            )}
+          </section>
+
+          {/* Section 4: Country Availability & Reference Pricing */}
+          <section className="space-y-3">
+            <h2 className="border-b border-line pb-1.5 text-sm font-bold text-ink">
+              {isNe ? "४. देश उपलब्धता र सन्दर्भ मूल्य (ऐच्छिक)" : "4. Country Availability & Reference Pricing (Optional)"}
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {(
+                [
+                  ["NP", "Nepal (NPR)"],
+                  ["IN", "India (INR)"],
+                ] as const
+              ).map(([code, label]) => (
+                <div key={code} className="rounded-xl border border-line bg-canvas p-3 space-y-2.5">
+                  <label className="flex items-center gap-2 text-sm font-semibold text-ink">
+                    <input
+                      type="checkbox"
+                      name="country_codes"
+                      value={code}
+                      defaultChecked={
+                        !product?.country_codes?.length || product.country_codes.includes(code)
+                      }
+                      className="size-4 accent-brand-600"
+                    />
+                    {label}
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Input
+                      name={`ref_price_${code}_amount`}
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder={isNe ? "सन्दर्भ मूल्य" : "Reference price"}
+                      defaultValue={refPrices[code]?.amount ?? ""}
+                    />
+                    <Select
+                      name={`ref_price_${code}_basis`}
+                      defaultValue={refPrices[code]?.basis ?? "per_unit"}
+                    >
+                      <option value="per_unit">{isNe ? "प्रति इकाई" : "Per Unit"}</option>
+                      <option value="per_package">{isNe ? "प्रति प्याकेज" : "Per Package"}</option>
+                    </Select>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Section 5: Additional Information */}
+          <section className="space-y-4">
+            <h2 className="border-b border-line pb-1.5 text-sm font-bold text-ink">
+              {isNe ? "५. थप विवरण" : "5. Additional Information"}
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <FormField label={isNe ? "क्रम" : "Display Order"} htmlFor="fp-order">
+                <Input id="fp-order" name="display_order" type="number" min="0" defaultValue={product?.display_order ?? ""} />
+              </FormField>
+              <FormField label={isNe ? "स्थिति" : "Status"} htmlFor="fp-active">
+                <Select id="fp-active" name="is_active" defaultValue={product ? (product.is_active ? "1" : "0") : "1"}>
+                  <option value="1">{isNe ? "सक्रिय" : "Active"}</option>
+                  <option value="0">{isNe ? "निष्क्रिय" : "Inactive"}</option>
+                </Select>
+              </FormField>
+              <FormField label={isNe ? "तस्वीर (ऐच्छिक)" : "Product Image (Optional)"} htmlFor="fp-image">
+                <Input id="fp-image" name="image" type="file" accept="image/jpeg,image/png,image/webp" />
+              </FormField>
+            </div>
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-ink">
+                {isNe ? "लागू पशु प्रजातिहरू" : "Applicable Animal Species"}
+              </p>
+              <div className="flex flex-wrap gap-3">
+                {speciesOptions.map((species) => (
+                  <label key={species} className="inline-flex items-center gap-1.5 text-sm text-ink">
+                    <input
+                      type="checkbox"
+                      name="applicable_species"
+                      value={species}
+                      defaultChecked={
+                        product
+                          ? (product.applicable_species ?? []).includes(species) ||
+                            (species === "cow" && (product.applicable_species ?? []).includes("cattle"))
+                          : false
+                      }
+                      className="size-4 accent-brand-600"
+                    />
+                    {species}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <FormField label={isNe ? "स्वीकृत प्रयोग जानकारी" : "Approved Usage"} htmlFor="fp-usage">
+                <Textarea id="fp-usage" name="approved_usage" rows={2} defaultValue={product?.approved_usage ?? ""} />
+              </FormField>
+              <FormField label={isNe ? "विवरण (नेपाली)" : "Description (Nepali)"} htmlFor="fp-dne">
+                <Textarea id="fp-dne" name="description_ne" rows={2} defaultValue={product?.description_ne ?? ""} />
+              </FormField>
+              <FormField label={isNe ? "विवरण (अंग्रेजी)" : "Description (English)"} htmlFor="fp-den">
+                <Textarea id="fp-den" name="description_en" rows={2} defaultValue={product?.description_en ?? ""} />
+              </FormField>
+            </div>
+          </section>
+
+          <div className="flex items-center justify-end gap-2 border-t border-line pt-4">
             <Link href="/admin/feed/catalog" className={buttonStyles({ variant: "ghost", size: "md" })}>
               {isNe ? "रद्द" : "Cancel"}
             </Link>
             <Button type="submit" loading={pending}>
               <Check className="size-4" />
-              {pending ? (isNe ? "सुरक्षित हुँदैछ" : "Saving") : isNe ? "उत्पादन सुरक्षित" : "Save product"}
+              {pending ? (isNe ? "सुरक्षित हुँदैछ" : "Saving") : isNe ? "उत्पादन सुरक्षित" : "Save Product"}
             </Button>
           </div>
         </form>

@@ -3,7 +3,7 @@
 import { ArrowLeft, Check } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonStyles } from "@/components/ui/button";
@@ -20,7 +20,6 @@ import type {
 } from "@/features/admin/types";
 import { dashboardLabel } from "@/features/dashboard/labels";
 import { useTranslation } from "@/hooks/use-translation";
-import { stripNepalPrefix } from "@/lib/nepal-mobile";
 import { cn } from "@/utils/cn";
 
 import { createFarmerAction, updateFarmerAction } from "./actions";
@@ -28,19 +27,39 @@ import { RegionPicker } from "./region-picker";
 
 const farmerTypes = ["feedax", "non_feedax", "unknown"] as const;
 
+function nationalMobile(mobile: string | null | undefined): string {
+  if (!mobile) return "";
+  return mobile.replace(/^\+(977|91)/, "");
+}
+
 export function FarmerForm({
   mode,
   farmer,
   regions = [],
+  listPath = "/admin/farmers",
 }: {
   mode: "create" | "edit";
   farmer?: AdminFarmerDetail;
   regions?: AdminRegion[];
+  listPath?: string;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();
   const [isNavigating, startTransition] = useTransition();
+  const [callingCode, setCallingCode] = useState("+977");
+  const [countries, setCountries] = useState<Array<{ code: string; name_en: string; name_ne: string; calling_code: string }>>([]);
+
+  useEffect(() => {
+    void fetch("/api/public/countries", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: { countries?: Array<{ code: string; name_en: string; name_ne: string; calling_code: string }> } | null) => {
+        const list = payload?.countries ?? [];
+        setCountries(list);
+        if (list[0]?.calling_code) setCallingCode(list.find((c) => c.code === "NP")?.calling_code ?? list[0].calling_code);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const [state, formAction, isPending] = useActionState<
     AdminActionResult<AdminFarmerDetail> | null,
@@ -54,7 +73,7 @@ export function FarmerForm({
     if (res.success) {
       toast.queueSuccess(res.message);
       startTransition(() => {
-        router.push("/admin/farmers");
+        router.push(listPath);
       });
     } else {
       toast.error(res.message);
@@ -65,7 +84,7 @@ export function FarmerForm({
   const busy = isPending || isNavigating;
 
   const backHref =
-    mode === "edit" && farmer ? `/admin/farmers/${farmer.farmer_code}` : "/admin/farmers";
+    mode === "edit" && farmer ? `${listPath}/${farmer.farmer_code}` : listPath;
 
   return (
     <div className="space-y-5 font-['Nunito',sans-serif]">
@@ -113,6 +132,23 @@ export function FarmerForm({
               />
             </FormField>
 
+            {mode === "create" && countries.length > 1 && (
+              <FormField label={t("admin.columns.country")} htmlFor="farmer-country">
+                <Select
+                  id="farmer-country"
+                  value={callingCode}
+                  onChange={(e) => setCallingCode(e.target.value)}
+                >
+                  {countries.map((country) => (
+                    <option key={country.code} value={country.calling_code}>
+                      {country.name_en} ({country.calling_code})
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            )}
+            <input type="hidden" name="calling_code" value={callingCode} />
+
             <FormField
               label={t("admin.users.mobileLabel")}
               htmlFor="mobile"
@@ -132,7 +168,7 @@ export function FarmerForm({
                 disabled={mode === "edit"}
                 aria-readonly={mode === "edit" || undefined}
                 placeholder={t("auth.mobile.placeholder")}
-                defaultValue={stripNepalPrefix(farmer?.mobile)}
+                defaultValue={nationalMobile(farmer?.mobile)}
               />
             </FormField>
 
@@ -146,7 +182,7 @@ export function FarmerForm({
                 name="alternate_mobile"
                 dir="ltr"
                 placeholder={t("auth.mobile.placeholder")}
-                defaultValue={stripNepalPrefix(farmer?.alternate_mobile)}
+                defaultValue={nationalMobile(farmer?.alternate_mobile)}
               />
             </FormField>
 

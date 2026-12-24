@@ -38,9 +38,9 @@ export interface LivestockPickerOptions {
 export const loadLivestockPickerOptions = cache(
   async (): Promise<LivestockPickerOptions> => {
     const [farmersRes, farmsRes, animalsRes] = await Promise.all([
-      loadAdminList<AdminFarmerRow>("/farmers?per_page=100&membership_status=active"),
-      loadAdminList<AdminFarmRow>("/farms?per_page=100"),
-      loadAdminList<AdminAnimalRow>("/animals?per_page=100"),
+      loadAdminList<AdminFarmerRow>("/farmers?per_page=200&membership_status=active"),
+      loadAdminList<AdminFarmRow>("/farms?per_page=200"),
+      loadAdminList<AdminAnimalRow>("/animals?per_page=200"),
     ]);
 
     const farmOwnerByCode = new Map<string, { code: string | null; name: string | null }>();

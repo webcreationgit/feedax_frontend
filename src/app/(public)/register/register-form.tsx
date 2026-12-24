@@ -445,7 +445,7 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
           >
             {step === 0 && (
               <>
-                {countries.length > 0 && (
+                {countries.length > 1 && (
                   <FormField label={locale === "ne" ? "देश" : "Country"} htmlFor="reg-country" required>
                     <select
                       id="reg-country"
@@ -461,6 +461,9 @@ export function RegisterForm({ requireOtp = false }: { requireOtp?: boolean }) {
                       ))}
                     </select>
                   </FormField>
+                )}
+                {countries.length === 1 && (
+                  <input type="hidden" name="country_code" value={countries[0].code} />
                 )}
 
                 <FormField

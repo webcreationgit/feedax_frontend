@@ -51,6 +51,26 @@ export async function createMilkSaleAction(
   }
 }
 
+export async function updateMilkSalePaymentAction(
+  saleId: number,
+  receivedAmount: number,
+): Promise<AdminActionResult> {
+  const token = await getSessionToken();
+  if (!token) return { success: false, message: "Authentication required." };
+  try {
+    const { message } = await callLaravel(`/milk-sales/${saleId}`, {
+      method: "PATCH",
+      token,
+      body: { received_amount: receivedAmount },
+    });
+    revalidatePath("/farmer/milk-sales");
+    revalidatePath("/admin/milk-sales");
+    return { success: true, message: message || "Payment updated." };
+  } catch (error) {
+    return errorResult(error, "Failed to update milk sale payment.");
+  }
+}
+
 export async function bookAppointmentAction(
   _prevState: AdminActionResult | null,
   formData: FormData,

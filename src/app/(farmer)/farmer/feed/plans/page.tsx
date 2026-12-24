@@ -28,7 +28,7 @@ export default async function FarmerFeedPlansPage({
     loadLivestockPickerOptions(),
     loadMeasurementUnits(),
     loadFeedCategories(),
-    loadFeedProducts({ q: "", page: 1 }, 100),
+    loadFeedProducts({ q: "", page: 1 }, 200),
   ]);
 
   return (

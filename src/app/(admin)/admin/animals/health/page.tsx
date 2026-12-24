@@ -13,6 +13,7 @@ import {
 } from "@/features/admin/params";
 import { loadLivestockPickerOptions } from "@/features/admin/picker-data";
 import {
+  loadDewormingOverview,
   loadFarmerHealth,
   loadVaccinationOverview,
 } from "@/features/farmer/clinical";
@@ -59,6 +60,7 @@ export default async function AdminAnimalHealthPage({
   const [
     healthResult,
     vaccinationsResult,
+    dewormingsResult,
     overdueRes,
     upcomingRes,
     vaccinationSchedules,
@@ -74,11 +76,17 @@ export default async function AdminAnimalHealthPage({
       animalCode: filters.animalCode,
       page: filters.page,
     }),
+    loadDewormingOverview({
+      farmerCode: filters.farmerCode,
+      farmCode: filters.farmCode,
+      animalCode: filters.animalCode,
+      page: filters.page,
+    }),
     loadVaccinationOverview({ status: "overdue", page: 1 }),
     loadVaccinationOverview({ status: "upcoming", page: 1 }),
     loadVaccinationSchedules(),
     loadLivestockPickerOptions(),
-    loadFeedProducts({ q: "", page: 1 }, 100),
+    loadFeedProducts({ q: "", page: 1 }, 200),
     loadMeasurementUnits(),
   ]);
 
@@ -86,8 +94,9 @@ export default async function AdminAnimalHealthPage({
     ? supplementProductsRes.rows.filter(
         (p) =>
           p.is_active &&
-          p.is_feedax_product &&
-          (p.category?.kind === "supplement" || p.category?.kind === "mineral"),
+          (p.product_type === "supplement" ||
+            p.category?.kind === "supplement" ||
+            p.category?.kind === "mineral"),
       )
     : [];
 
@@ -103,6 +112,7 @@ export default async function AdminAnimalHealthPage({
     <HealthManagementView
       healthResult={healthResult}
       vaccinationsResult={vaccinationsResult}
+      dewormingsResult={dewormingsResult}
       overdueVaccinations={overdueRes.status === "ok" ? overdueRes.rows : []}
       upcomingVaccinations={upcomingRes.status === "ok" ? upcomingRes.rows : []}
       vaccinationSchedules={vaccinationSchedules}

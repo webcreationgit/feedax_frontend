@@ -25,7 +25,7 @@ export default async function StaffFarmersPage({
 }: {
   searchParams: Promise<AdminSearchParams>;
 }) {
-  await requirePermission("staff", "/staff/farmers", "farmer.view");
+  const user = await requirePermission("staff", "/staff/farmers", "farmer.view");
 
   const params = await searchParams;
   const filters = {
@@ -47,7 +47,7 @@ export default async function StaffFarmersPage({
       filters={filters}
       query={query}
       basePath="/staff/farmers"
-      canCreate={false}
+      canCreate={user.permissions.includes("farmer.create") || user.roles.includes("super_admin")}
       canEdit={false}
     />
   );

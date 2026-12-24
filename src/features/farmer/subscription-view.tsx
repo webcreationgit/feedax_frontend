@@ -14,6 +14,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useToast } from "@/components/ui/toast";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatBusinessDate, formatCurrency, formatDateTime, formatNumber } from "@/lib/i18n/format";
+import {
+  entitlementBenefitLines,
+  type PlanEntitlements,
+} from "@/features/subscriptions/entitlement-labels";
 
 import {
   initiateSubscriptionAction,
@@ -32,6 +36,29 @@ export interface SubscriptionPlanOption {
   price: string | number;
   currency: string;
   duration_days: number;
+  entitlements?: PlanEntitlements | null;
+}
+
+export interface EntitlementState {
+  subscription_status: string;
+  plan_name?: string | null;
+  starts_at?: string | null;
+  expires_at?: string | null;
+  entitlements: PlanEntitlements;
+  usage: {
+    farms_used: number;
+    farms_limit: number | null;
+    ai_requests_used: number;
+    ai_requests_limit: number | null;
+    ai_requests_remaining: number | null;
+    ai_reset_at: string | null;
+    voice_minutes_used: number;
+    voice_minutes_limit: number | null;
+    voice_minutes_remaining: number | null;
+    consultations_used: number;
+    consultations_limit: number | null;
+    consultations_remaining: number | null;
+  };
 }
 
 export interface FarmerSubscriptionRow {
@@ -59,6 +86,25 @@ export interface FarmerPaymentRow {
   qr_payload: string | null;
   payment_url: string | null;
   failure_reason?: string | null;
+}
+
+function gatewayLabel(gateway: FarmerPaymentRow["gateway"], isNe: boolean) {
+  if (gateway === "cash") {
+    return isNe ? "नगद भुक्तानी" : "Cash payment";
+  }
+
+  return "Dynamix QR";
+}
+
+function farmerFailureReason(reason: string | null | undefined, isNe: boolean) {
+  if (!reason) return null;
+  if (/setup is incomplete|API base URL|endpoint is missing|merchant/i.test(reason)) {
+    return isNe
+      ? "यो भुक्तानी विधि अहिले उपलब्ध छैन।"
+      : "This payment method is currently unavailable.";
+  }
+
+  return reason;
 }
 
 function paymentBadge(status: string, isNe: boolean) {
@@ -94,6 +140,7 @@ export function SubscriptionView({
   current,
   subscriptions,
   payments,
+  entitlementState,
 }: {
   countryCode: string;
   businessDate: string;
@@ -102,6 +149,7 @@ export function SubscriptionView({
   current: FarmerSubscriptionRow | null;
   subscriptions: FarmerSubscriptionRow[];
   payments: FarmerPaymentRow[];
+  entitlementState?: EntitlementState | null;
 }) {
   const { locale } = useTranslation();
   const isNe = locale === "ne";
@@ -364,6 +412,26 @@ export function SubscriptionView({
                 : "No active annual subscription yet. All farm management modules remain open without restriction."}
             </p>
           )}
+          {entitlementState && (
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <p className="rounded-control border border-line px-3 py-2 text-xs">
+                {isNe ? "फार्म प्रयोग" : "Farm usage"}: {entitlementState.usage.farms_used}
+                {entitlementState.usage.farms_limit != null ? ` / ${entitlementState.usage.farms_limit}` : ""}
+              </p>
+              <p className="rounded-control border border-line px-3 py-2 text-xs">
+                {isNe ? "एआई प्रयोग" : "AI usage"}: {entitlementState.usage.ai_requests_used}
+                {entitlementState.usage.ai_requests_limit != null ? ` / ${entitlementState.usage.ai_requests_limit}` : ` · ${isNe ? "असीमित" : "unlimited"}`}
+              </p>
+              <p className="rounded-control border border-line px-3 py-2 text-xs">
+                {isNe ? "आवाज प्रयोग" : "Voice usage"}: {entitlementState.usage.voice_minutes_used}
+                {entitlementState.usage.voice_minutes_limit != null ? ` / ${entitlementState.usage.voice_minutes_limit}` : ` · ${isNe ? "असीमित" : "unlimited"}`}
+              </p>
+              <p className="rounded-control border border-line px-3 py-2 text-xs">
+                {isNe ? "परामर्श" : "Consultations"}: {entitlementState.usage.consultations_used}
+                {entitlementState.usage.consultations_limit != null ? ` / ${entitlementState.usage.consultations_limit}` : ` · ${isNe ? "असीमित" : "unlimited"}`}
+              </p>
+            </div>
+          )}
         </div>
       </Card>
 
@@ -387,13 +455,6 @@ export function SubscriptionView({
                 (isNe ? plan.description_ne : plan.description_en) ||
                 plan.description_en ||
                 plan.description_ne;
-              const benefitsText = isNe
-                ? plan.promotional_description_ne?.trim() || plan.promotional_description_en
-                : plan.promotional_description_en?.trim() || plan.promotional_description_ne;
-              const benefits = (benefitsText ?? "").split(/\r?\n/)
-                .map((line) => line.trim().replace(/^(?:-\s+|•\s*)/, ""))
-                .filter(Boolean);
-
               return (
                 <Card
                   key={plan.id}
@@ -418,19 +479,14 @@ export function SubscriptionView({
                       </span>
                     </p>
                     {desc && <p className="whitespace-pre-line break-words text-sm text-muted">{desc}</p>}
-                    {benefits.length > 0 && (
-                      <div className="border-t border-line pt-3">
-                        <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">{isNe ? "योजनामा समावेश सुविधाहरू" : "What’s included"}</h4>
-                        <ul className="space-y-1.5 break-words">
-                          {benefits.map((benefit, index) => (
-                            <li key={index + benefit} className="flex items-start gap-2 text-sm text-ink">
-                              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
-                              {benefit}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
+                    <ul className="space-y-1">
+                      {entitlementBenefitLines(plan.entitlements, isNe).map((line) => (
+                        <li key={line} className="flex items-start gap-2 text-sm text-ink">
+                          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
+                          {line}
+                        </li>
+                      ))}
+                    </ul>
                     <p className="text-xs text-muted">
                       {isNe
                         ? `मान्यता अवधि: ${formatNumber(plan.duration_days, locale)} दिन`
@@ -529,9 +585,11 @@ export function SubscriptionView({
                       <div>
                         <p className="font-bold text-ink">{payment.plan_name_snapshot}</p>
                         <p className="font-mono text-xs text-muted">{payment.reference}</p>
-                        <p className="text-xs text-muted">{payment.gateway === "cash" ? "Cash Payment (COD)" : "Dynamix QR"}</p>
+                        <p className="text-xs text-muted">{gatewayLabel(payment.gateway, isNe)}</p>
                         {payment.gateway_transaction_id && <p className="text-xs text-muted">{payment.gateway_transaction_id}</p>}
-                        {payment.failure_reason && <p className="text-xs text-muted">{payment.failure_reason}</p>}
+                        {farmerFailureReason(payment.failure_reason, isNe) && (
+                          <p className="text-xs text-muted">{farmerFailureReason(payment.failure_reason, isNe)}</p>
+                        )}
                       </div>
                       <Badge tone={badge.tone}>{badge.label}</Badge>
                     </div>
@@ -585,7 +643,7 @@ export function SubscriptionView({
                       <tr key={payment.id} className="border-b border-line/60">
                         <td className="px-4 py-2.5 text-xs">
                           <p className="font-mono">{payment.reference}</p>
-                          <p className="text-muted">{payment.gateway === "cash" ? "Cash Payment (COD)" : "Dynamix QR"}</p>
+                          <p className="text-muted">{gatewayLabel(payment.gateway, isNe)}</p>
                           {payment.gateway_transaction_id && <p className="text-muted">{payment.gateway_transaction_id}</p>}
                         </td>
                         <td className="px-4 py-2.5 font-medium text-ink">
@@ -596,7 +654,9 @@ export function SubscriptionView({
                         </td>
                         <td className="px-4 py-2.5">
                           <Badge tone={badge.tone}>{badge.label}</Badge>
-                          {payment.failure_reason && <p className="mt-1 text-xs text-muted">{payment.failure_reason}</p>}
+                          {farmerFailureReason(payment.failure_reason, isNe) && (
+                            <p className="mt-1 text-xs text-muted">{farmerFailureReason(payment.failure_reason, isNe)}</p>
+                          )}
                         </td>
                         <td className="px-4 py-2.5">
                           <div className="flex flex-wrap gap-1.5">

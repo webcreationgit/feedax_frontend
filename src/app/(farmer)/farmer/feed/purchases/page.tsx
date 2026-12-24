@@ -28,7 +28,7 @@ export default async function FarmerFeedPurchasesPage({
     loadLivestockPickerOptions(),
     loadMeasurementUnits(),
     loadFeedCategories(),
-    loadFeedProducts({ q: "", page: 1 }, 100),
+    loadFeedProducts({ q: "", page: 1 }, 200),
   ]);
 
   return (
@@ -40,6 +40,7 @@ export default async function FarmerFeedPurchasesPage({
       categories={categories}
       units={units}
       initialFarmCode={readParam(params.farm)}
+      initialPurchaseOpen={readParam(params.add) === "1"}
     />
   );
 }

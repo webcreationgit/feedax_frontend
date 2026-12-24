@@ -1,8 +1,11 @@
 export interface AdminFeedCategory {
   id: number;
+  product_type?: "feed" | "supplement" | "forage";
   name_ne: string;
   name_en: string;
   kind: string | null;
+  description?: string | null;
+  display_order?: number;
   is_active: boolean;
 }
 
@@ -10,6 +13,8 @@ export interface AdminBrand {
   id: number;
   brand_name: string;
   brand_type: string | null;
+  description?: string | null;
+  country_codes?: string[];
   is_active: boolean;
 }
 
@@ -21,22 +26,28 @@ export interface AdminMeasurementUnit {
   unit_type: string | null;
   base_unit: { id: number; unit_symbol: string } | null;
   conversion_to_base: number | null;
+  is_active?: boolean;
 }
 
 export interface AdminFeedProduct {
   id: number;
+  product_type?: "feed" | "supplement" | "forage";
   product_name: string;
   product_name_ne: string | null;
   product_code?: string | null;
   applicable_species?: string[] | null;
+  country_codes?: string[] | null;
+  reference_prices?: Record<string, { amount?: number | string; basis?: string }> | null;
   approved_usage?: string | null;
   packaging_info?: string | null;
+  package_type?: string | null;
   display_order?: number | null;
   image_path?: string | null;
   brand: { id: number; brand_name: string; brand_type: string | null } | null;
   category: { id: number; name_ne: string; name_en: string; kind: string | null } | null;
   is_feedax_product: boolean;
   standard_unit: AdminMeasurementUnit | null;
+  compatible_unit_ids?: number[] | null;
   pack_size: number | null;
   pack_unit: AdminMeasurementUnit | null;
   description_ne: string | null;
@@ -105,4 +116,6 @@ export interface AdminFeedFilters {
   animalCode?: string;
   categoryGroup?: string;
   ongoing?: string;
+  isFeedaxProduct?: boolean;
+  isActive?: boolean;
 }

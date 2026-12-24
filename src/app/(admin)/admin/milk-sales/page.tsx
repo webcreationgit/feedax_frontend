@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { loadAdminPage, loadAdminResource } from "@/features/admin/feedback-data";
 import { MilkSalesView, type MilkSaleRow, type MilkSalesSummaryData } from "@/features/farmer/sales-view";
+import { getAdminCountryCode } from "@/lib/admin-country";
 import { requirePermission } from "@/lib/auth/session";
 
 export const instant = false;
@@ -14,6 +15,7 @@ const emptySummary: MilkSalesSummaryData = {
 
 export default async function AdminMilkSalesPage() {
   await requirePermission("admin", "/admin/milk-sales", ["milk_sale.manage", "milk_sale.view"]);
+  const country = await getAdminCountryCode();
   const [salesRes, summary] = await Promise.all([
     loadAdminPage<MilkSaleRow>("/milk-sales?per_page=50", { rows: [] }),
     loadAdminResource<MilkSalesSummaryData>("/milk-sales/summary", emptySummary),
@@ -23,6 +25,7 @@ export default async function AdminMilkSalesPage() {
       rows={salesRes.rows}
       summary={summary}
       readOnly={false}
+      currencyCode={country === "IN" ? "INR" : "NPR"}
       createHref="/admin/milk-sales/create"
     />
   );

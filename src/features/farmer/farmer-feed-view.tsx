@@ -48,7 +48,7 @@ function buildFeedListHref(query: Record<string, string>, category: string): str
     params.set("category", category);
   }
   const qs = params.toString();
-  return qs ? `/farmer/feed?${qs}` : "/farmer/feed";
+  return qs ? `/farmer/feed/records?${qs}` : "/farmer/feed/records";
 }
 
 function buildFeedCreateHref(filters: AdminFeedFilters): string {
@@ -129,19 +129,19 @@ export function FarmerFeedView({
     },
     {
       id: "feed",
-      label: isNe ? "दाना (Feed)" : "Feed",
+      label: isNe ? "दाना" : "Feed",
       href: buildFeedListHref(query, "feed"),
       icon: <Wheat className="size-4" aria-hidden="true" />,
     },
     {
       id: "supplement",
-      label: isNe ? "सप्लिमेन्ट" : "Supplements",
+      label: isNe ? "पूरक आहार" : "Supplements",
       href: buildFeedListHref(query, "supplement"),
       icon: <Pill className="size-4" aria-hidden="true" />,
     },
     {
       id: "forage",
-      label: isNe ? "फोरेज (घाँस)" : "Forage",
+      label: isNe ? "घाँस तथा चारा" : "Forage",
       href: buildFeedListHref(query, "forage"),
       icon: <Leaf className="size-4" aria-hidden="true" />,
     },
@@ -170,29 +170,42 @@ export function FarmerFeedView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
-        title={t("farmer.nav.feed")}
-        description={t("farmer.panel.feed.subtitle")}
+        eyebrow={isNe ? "दाना व्यवस्थापन" : "Feed Management"}
+        title={isNe ? "दाना अभिलेख" : "Feeding Records"}
+        description={
+          isNe
+            ? "मैन्युअल र तालिकाबाट पुष्टि भएका वास्तविक दाना उपभोग अभिलेखहरू।"
+            : "Centralized history of confirmed feeding records across Feed, Supplements, and Forage."
+        }
         actions={
-          <Link href={buildFeedCreateHref(filters)} className={buttonStyles()}>
+          <Link href={buildFeedCreateHref(filters)} className={buttonStyles({ size: "sm" })}>
             <Plus className="size-4" aria-hidden="true" />
-            {t("farmer.panel.addFeed")}
+            {isNe ? "दाना अभिलेख थप्नुहोस्" : "Add Feeding Record"}
           </Link>
         }
       />
 
-      <TabLinkStrip
-        ariaLabel={isNe ? "दाना कोटीहरू" : "Feed record categories"}
-        activeId={activeCategory}
-        items={categoryTabs}
-      />
-
       <div className="space-y-5">
-        <Card>
+        <Card className="space-y-3">
+          <div className="flex flex-wrap gap-1.5">
+            {categoryTabs.map((ct) => (
+              <Link
+                key={ct.id}
+                href={ct.href}
+                className={buttonStyles({
+                  size: "sm",
+                  variant: activeCategory === ct.id ? "primary" : "secondary",
+                })}
+              >
+                {ct.label}
+              </Link>
+            ))}
+          </div>
           <form
             method="GET"
-            action="/farmer/feed"
+            action="/farmer/feed/records"
             className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
           >
             {filters.categoryGroup && (
@@ -238,7 +251,7 @@ export function FarmerFeedView({
             <div className="flex items-end gap-2">
               <Button type="submit">{t("admin.filters.apply")}</Button>
               <Link
-                href="/farmer/feed"
+                href="/farmer/feed/records"
                 className={buttonStyles({ variant: "secondary" })}
               >
                 {t("admin.filters.reset")}
@@ -285,7 +298,7 @@ export function FarmerFeedView({
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge tone="info">Animal Health</Badge>
+                      <Badge tone="info">{isNe ? "पशु स्वास्थ्य" : "Animal Health"}</Badge>
                       <span className="font-mono text-sm font-semibold text-ink">
                         {supp.quantity !== null
                           ? `${formatNumber(supp.quantity, locale)} ${supp.measurement_unit?.unit_symbol ?? ""}`

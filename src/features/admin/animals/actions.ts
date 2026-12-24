@@ -374,6 +374,12 @@ export async function createHealthRecordAction(
       next_checkup_date:
         String(formData.get("next_checkup_date") ?? "").trim() || undefined,
       notes: String(formData.get("notes") ?? "").trim() || undefined,
+      cost_amount: String(formData.get("cost_amount") ?? "").trim()
+        ? Number(formData.get("cost_amount"))
+        : undefined,
+      paid_amount: String(formData.get("paid_amount") ?? "").trim()
+        ? Number(formData.get("paid_amount"))
+        : undefined,
     },
     "Health record logged.",
     "Failed to save health record.",
@@ -455,6 +461,16 @@ export async function createVaccinationAction(
       batch_number: String(formData.get("batch_number") ?? "").trim() || undefined,
       administered_by: String(formData.get("administered_by") ?? "").trim() || undefined,
       notes: String(formData.get("notes") ?? "").trim() || undefined,
+      dose_quantity: String(formData.get("dose_quantity") ?? "").trim()
+        ? Number(formData.get("dose_quantity"))
+        : undefined,
+      dose_unit: String(formData.get("dose_unit") ?? "").trim() || undefined,
+      cost_amount: String(formData.get("cost_amount") ?? "").trim()
+        ? Number(formData.get("cost_amount"))
+        : undefined,
+      paid_amount: String(formData.get("paid_amount") ?? "").trim()
+        ? Number(formData.get("paid_amount"))
+        : undefined,
     },
     "Vaccination recorded.",
     "Failed to save vaccination.",
@@ -720,6 +736,17 @@ export async function createVaccinationFromOverviewAction(
   return res;
 }
 
+export async function createDewormingFromOverviewAction(
+  prevState: AdminActionResult | null,
+  formData: FormData,
+): Promise<AdminActionResult> {
+  const animalCode = String(formData.get("animal_code") ?? "").trim();
+  if (!animalCode) return { success: false, message: "Please select an animal." };
+  const res = await createDewormingAction(animalCode, formData);
+  if (res.success) revalidatePath("/admin/animals/health");
+  return res;
+}
+
 export async function createReproductionFromOverviewAction(
   prevState: AdminActionResult | null,
   formData: FormData,
@@ -787,4 +814,106 @@ export async function createFarmerCalvingAction(
   }
 
   return createCalvingFromOverviewAction(prevState, formData);
+}
+
+function clinicalCostFields(formData: FormData): Record<string, unknown> {
+  return {
+    cost_amount: String(formData.get("cost_amount") ?? "").trim()
+      ? Number(formData.get("cost_amount"))
+      : undefined,
+    paid_amount: String(formData.get("paid_amount") ?? "").trim()
+      ? Number(formData.get("paid_amount"))
+      : undefined,
+  };
+}
+
+export async function createDewormingAction(
+  code: string,
+  formData: FormData,
+): Promise<AdminActionResult> {
+  return postAnimalSubresource(
+    code,
+    "/dewormings",
+    {
+      product_name: String(formData.get("product_name") ?? "").trim(),
+      administered_on: String(formData.get("administered_on") ?? "").trim(),
+      dose_quantity: String(formData.get("dose_quantity") ?? "").trim()
+        ? Number(formData.get("dose_quantity"))
+        : undefined,
+      dose_unit: String(formData.get("dose_unit") ?? "").trim() || undefined,
+      administered_by: String(formData.get("administered_by") ?? "").trim() || undefined,
+      next_due_date: String(formData.get("next_due_date") ?? "").trim() || undefined,
+      notes: String(formData.get("notes") ?? "").trim() || undefined,
+      ...clinicalCostFields(formData),
+    },
+    "Deworming recorded.",
+    "Failed to save deworming.",
+  );
+}
+
+export async function createHealthFromOverviewActionSafe(
+  prevState: AdminActionResult | null,
+  formData: FormData,
+): Promise<AdminActionResult> {
+  return createHealthFromOverviewAction(prevState, formData);
+}
+
+export async function createBulkClinicalAction(
+  _prev: AdminActionResult | null,
+  formData: FormData,
+): Promise<AdminActionResult> {
+  const token = await getSessionToken();
+  if (!token) return { success: false, message: "Authentication required." };
+
+  const kind = String(formData.get("bulk_kind") ?? "").trim();
+  const animalCodes = formData
+    .getAll("animal_codes")
+    .map((value) => String(value).trim())
+    .filter(Boolean);
+  if (animalCodes.length === 0) {
+    return { success: false, message: "Select at least one animal." };
+  }
+
+  const path = kind === "deworming" ? "/dewormings/bulk" : "/vaccinations/bulk";
+  const body =
+    kind === "deworming"
+      ? {
+          animal_codes: animalCodes,
+          product_name: String(formData.get("product_name") ?? "").trim(),
+          administered_on: String(formData.get("administered_on") ?? "").trim(),
+          dose_quantity: String(formData.get("dose_quantity") ?? "").trim()
+            ? Number(formData.get("dose_quantity"))
+            : undefined,
+          dose_unit: String(formData.get("dose_unit") ?? "").trim() || undefined,
+          administered_by: String(formData.get("administered_by") ?? "").trim() || undefined,
+          next_due_date: String(formData.get("next_due_date") ?? "").trim() || undefined,
+          notes: String(formData.get("notes") ?? "").trim() || undefined,
+          ...clinicalCostFields(formData),
+        }
+      : {
+          animal_codes: animalCodes,
+          vaccine_name: String(formData.get("vaccine_name") ?? "").trim(),
+          vaccination_date: String(formData.get("vaccination_date") ?? "").trim(),
+          next_due_date: String(formData.get("next_due_date") ?? "").trim() || undefined,
+          batch_number: String(formData.get("batch_number") ?? "").trim() || undefined,
+          administered_by: String(formData.get("administered_by") ?? "").trim() || undefined,
+          dose_quantity: String(formData.get("dose_quantity") ?? "").trim()
+            ? Number(formData.get("dose_quantity"))
+            : undefined,
+          dose_unit: String(formData.get("dose_unit") ?? "").trim() || undefined,
+          notes: String(formData.get("notes") ?? "").trim() || undefined,
+          ...clinicalCostFields(formData),
+        };
+
+  try {
+    const { message } = await callLaravel(path, { method: "POST", token, body });
+    revalidatePath("/farmer/health");
+    revalidatePath("/admin/animals/health");
+    return { success: true, message: message || "Records saved." };
+  } catch (error) {
+    if (error instanceof LaravelError) {
+      return { success: false, message: error.message, errors: error.errors };
+    }
+    return { success: false, message: "Failed to save records." };
+  }
 }

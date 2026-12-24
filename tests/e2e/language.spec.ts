@@ -8,16 +8,19 @@ test("language switches between Nepali and English and persists across reloads",
   await expect(page.locator("html")).toHaveAttribute("lang", "ne");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("पशुपालन");
 
-  await page.getByRole("button", { name: "English" }).click();
+  await page.getByRole("button", { name: "भाषा: नेपाली" }).click();
+  await page.getByRole("menuitemradio", { name: "English" }).click();
 
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     "Livestock and dairy management",
   );
-  await expect(page.getByRole("button", { name: "English" })).toHaveAttribute(
-    "aria-pressed",
+  await page.getByRole("button", { name: "Language: English" }).click();
+  await expect(page.getByRole("menuitemradio", { name: "English" })).toHaveAttribute(
+    "aria-checked",
     "true",
   );
+  await page.keyboard.press("Escape");
 
   await page.reload();
 
@@ -33,7 +36,8 @@ test("language switches between Nepali and English and persists across reloads",
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 
-  await page.getByRole("button", { name: "नेपाली" }).click();
+  await page.getByRole("button", { name: "Language: English" }).click();
+  await page.getByRole("menuitemradio", { name: "नेपाली" }).click();
 
   await expect(page.locator("html")).toHaveAttribute("lang", "ne");
   await expect(page.getByRole("heading", { name: "लगइन" })).toBeVisible();

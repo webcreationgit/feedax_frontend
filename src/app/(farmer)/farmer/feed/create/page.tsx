@@ -36,7 +36,7 @@ export default async function FarmerFeedCreatePage({
   const [pickerOptions, productsRes, categories, units, displaySettings] =
     await Promise.all([
       loadLivestockPickerOptions(),
-      loadFeedProducts({ q: "", page: 1 }, 100),
+      loadFeedProducts({ q: "", page: 1 }, 200),
       loadFeedCategories(),
       loadMeasurementUnits(),
       loadDisplaySettings(),
@@ -52,7 +52,7 @@ export default async function FarmerFeedCreatePage({
   return (
     <FeedRecordForm
       mode="farmer"
-      backHref="/farmer/feed"
+      backHref="/farmer/feed/records"
       pickerOptions={pickerOptions}
       farmGroupsMap={Object.fromEntries(groupEntries)}
       feedProducts={productsRes.status === "ok" ? productsRes.rows : []}

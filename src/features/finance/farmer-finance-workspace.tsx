@@ -13,7 +13,7 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -48,10 +48,16 @@ export function FarmerFinanceWorkspace({
   farms,
   animals,
   initialFarmCode,
+  initialTab = "overview",
+  hideTabs = false,
+  openAddOnLoad = false,
 }: {
   farms: PickerFarmOption[];
   animals: PickerAnimalOption[];
   initialFarmCode?: string;
+  initialTab?: FinanceTab;
+  hideTabs?: boolean;
+  openAddOnLoad?: boolean;
 }) {
   const { locale } = useTranslation();
   const isNe = locale === "ne";
@@ -60,7 +66,10 @@ export function FarmerFinanceWorkspace({
   const [selectedFarm, setSelectedFarm] = useState<string>(
     initialFarmCode || farms[0]?.farm_code || "",
   );
-  const [activeTab, setActiveTab] = useState<FinanceTab>("overview");
+  const [activeTab, setActiveTab] = useState<FinanceTab>(initialTab);
+  const [incomeFilter, setIncomeFilter] = useState<"all" | "animal" | "farm">("all");
+  const [expenseFilter, setExpenseFilter] = useState<"all" | "animal" | "operating" | "recurring">("all");
+  const [pnlView, setPnlView] = useState<"farm" | "animal">("farm");
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const monthStartIso = `${todayIso.slice(0, 7)}-01`;
@@ -109,6 +118,8 @@ export function FarmerFinanceWorkspace({
     }
   }, [farms, selectedFarm]);
 
+  const openedAddRef = useRef(false);
+
   const farmAnimals = useMemo(
     () =>
       animals.filter(
@@ -135,10 +146,36 @@ export function FarmerFinanceWorkspace({
   const ws = workspaceQuery.data;
   const currency = ws?.currency ?? "NPR";
 
+  useEffect(() => {
+    if (!openAddOnLoad || !ws || openedAddRef.current) return;
+    openedAddRef.current = true;
+    if (initialTab === "income") openNewEntry("income");
+    if (initialTab === "expenses") openNewEntry("expense");
+  }, [openAddOnLoad, ws, initialTab]);
+
+  const operationalCategoryCodes = useMemo(
+    () =>
+      new Set([
+        "milk_sale",
+        "feed_consumption",
+        "supplement_consumption",
+        "forage_consumption",
+        "vaccination",
+        "deworming",
+        "veterinary_treatment",
+      ]),
+    [],
+  );
+
   const categoriesForType = useMemo(() => {
     const list = ws?.categories ?? [];
-    return list.filter((c) => c.is_active && c.entry_type === entryModal.entryType);
-  }, [ws?.categories, entryModal.entryType]);
+    return list.filter(
+      (c) =>
+        c.is_active &&
+        c.entry_type === entryModal.entryType &&
+        !operationalCategoryCodes.has(c.code),
+    );
+  }, [ws?.categories, entryModal.entryType, operationalCategoryCodes]);
 
   const operatingCategories = useMemo(
     () => (ws?.categories ?? []).filter((c) => c.is_active && c.cost_group === "operating_cost"),
@@ -151,7 +188,14 @@ export function FarmerFinanceWorkspace({
     setEntryModal({ open: true, entryType: type, prefill: prefill ?? null });
     const defaultCat =
       prefill?.category_code ??
-      (ws?.categories ?? []).find((c) => c.is_active && c.entry_type === type)?.code ??
+      (ws?.categories ?? []).find(
+        (c) =>
+          c.is_active &&
+          c.entry_type === type &&
+          !["milk_sale", "feed_consumption", "supplement_consumption", "forage_consumption", "vaccination"].includes(
+            c.code,
+          ),
+      )?.code ??
       (type === "income" ? "other_income" : "other_direct_expense");
     setEntryCategory(defaultCat);
     setEntryScope("farm");
@@ -325,26 +369,60 @@ export function FarmerFinanceWorkspace({
     <div className="space-y-5">
       <PageHeader
         eyebrow={isNe ? "फार्म वित्त" : "Farm Finance"}
-        title={isNe ? "आम्दानी, खर्च र नाफा-नोक्सान" : "Income, Expenses & Profitability"}
+        title={
+          initialTab === "income"
+            ? isNe
+              ? "आम्दानी"
+              : "Income"
+            : initialTab === "expenses"
+              ? isNe
+                ? "खर्च"
+                : "Expenses"
+              : initialTab === "pnl"
+                ? isNe
+                  ? "नाफा र नोक्सान"
+                  : "Profit & Loss"
+                : isNe
+                  ? "फार्म वित्त"
+                  : "Farm Finance"
+        }
         description={
-          isNe
-            ? "दूध बिक्री, दाना उपभोग, उपचार, खोप र सञ्चालन खर्च स्वतः एकीकृत हुन्छन्।"
-            : "Milk sales, feed consumption, treatments, vaccinations, and operating costs stay unified without double entry."
+          initialTab === "income"
+            ? isNe
+              ? "दूध बिक्री स्वतः आम्दानीमा आउँछ। अन्य आम्दानी यहाँ थप्नुहोस्।"
+              : "Milk sales appear automatically. Add other farm income here."
+            : initialTab === "expenses"
+              ? isNe
+                ? "दाना, उपचार र खोप खर्च स्वतः आउँछन्। सञ्चालन खर्च यहाँ थप्नुहोस्।"
+                : "Feed, treatment, and vaccination costs appear automatically. Add operating expenses here."
+              : initialTab === "pnl"
+                ? isNe
+                  ? "वास्तविक आम्दानी र खर्चबाट नाफा-नोक्सान। नगद प्रवाह अलग देखिन्छ।"
+                  : "Profit and loss from recorded income and expenses. Cash flow is shown separately."
+                : isNe
+                  ? "दूध बिक्री, दाना उपभोग, उपचार, खोप र सञ्चालन खर्च स्वतः एकीकृत हुन्छन्।"
+                  : "Milk sales, feed consumption, treatments, vaccinations, and operating costs stay unified without double entry."
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={() => openNewEntry("income")}>
-              <Plus className="size-4" />
-              {isNe ? "आम्दानी थप्नुहोस्" : "Add Income"}
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => openNewEntry("expense")}>
-              <Plus className="size-4" />
-              {isNe ? "खर्च थप्नुहोस्" : "Add Expense"}
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setRecurringModalOpen(true)}>
-              <Repeat className="size-4" />
-              {isNe ? "नियमित खर्च" : "Recurring Cost"}
-            </Button>
+            {initialTab !== "expenses" && initialTab !== "pnl" ? (
+              <Button size="sm" onClick={() => openNewEntry("income")}>
+                <Plus className="size-4" />
+                {isNe ? "आम्दानी थप्नुहोस्" : "Add Income"}
+              </Button>
+            ) : null}
+            {initialTab !== "income" && initialTab !== "pnl" ? (
+              <Button size="sm" variant={initialTab === "expenses" ? "primary" : "secondary"} onClick={() => openNewEntry("expense")}>
+                <Plus className="size-4" />
+                {isNe ? "खर्च थप्नुहोस्" : "Add Expense"}
+              </Button>
+            ) : null}
+            {initialTab === "expenses" || initialTab === "overview" ? (
+              <Button size="sm" variant="outline" onClick={() => setRecurringModalOpen(true)}>
+                <Repeat className="size-4" />
+                {isNe ? "नियमित खर्च" : "Recurring Cost"}
+              </Button>
+            ) : null}
           </div>
         }
       />
@@ -421,17 +499,19 @@ export function FarmerFinanceWorkspace({
         </div>
       </Card>
 
-      <TabStrip<FinanceTab>
-        ariaLabel={isNe ? "फार्म वित्त खण्डहरू" : "Farm Finance sections"}
-        value={activeTab}
-        onChange={setActiveTab}
-        items={[
-          { id: "overview", label: isNe ? "सारांश" : "Overview" },
-          { id: "income", label: isNe ? "आम्दानी" : "Income" },
-          { id: "expenses", label: isNe ? "खर्चहरू" : "Expenses" },
-          { id: "pnl", label: isNe ? "नाफा-नोक्सान" : "Profit & Loss" },
-        ]}
-      />
+      {!hideTabs && (
+        <TabStrip<FinanceTab>
+          ariaLabel={isNe ? "फार्म वित्त खण्डहरू" : "Farm Finance sections"}
+          value={activeTab}
+          onChange={setActiveTab}
+          items={[
+            { id: "overview", label: isNe ? "सारांश" : "Overview" },
+            { id: "income", label: isNe ? "आम्दानी" : "Income" },
+            { id: "expenses", label: isNe ? "खर्चहरू" : "Expenses" },
+            { id: "pnl", label: isNe ? "नाफा-नोक्सान" : "Profit & Loss" },
+          ]}
+        />
+      )}
 
       {workspaceQuery.isLoading ? (
         <Card className="p-8 text-center text-sm text-muted">
@@ -479,7 +559,7 @@ export function FarmerFinanceWorkspace({
                     : `${ws.summary.unpriced_feeding_sessions_count} confirmed feeding session(s) have no purchase price yet (not assumed as zero).`}
                 </span>
                 <Link
-                  href="/farmer/feed?tab=purchases"
+                  href="/farmer/feed/purchases"
                   className="font-semibold text-brand-700 underline"
                 >
                   {isNe ? "दाना खरिद थप्नुहोस्" : "Add Feed Purchase"}
@@ -547,10 +627,29 @@ export function FarmerFinanceWorkspace({
               </Card>
 
               {/* Monthly Trend Table */}
-              <Card className="overflow-x-auto p-4">
+              <Card className="p-4">
                 <h2 className="mb-3 text-sm font-bold text-ink">
                   {isNe ? "मासिक वित्तीय प्रवृत्ति" : "Monthly Financial Trend"}
                 </h2>
+                <div className="space-y-2 md:hidden">
+                  {ws.monthly_trend.map((m) => (
+                    <div key={m.month} className="rounded-lg border border-line p-3 text-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-semibold text-ink">{m.label}</p>
+                        <p className={`font-bold ${m.net_profit_minor >= 0 ? "text-emerald-700" : "text-danger-700"}`}>
+                          {formatMoney(m.net_profit_minor, currency, isNe)}
+                        </p>
+                      </div>
+                      <p className="mt-1 text-xs text-muted">
+                        {isNe ? "आम्दानी" : "Income"} {formatMoney(m.income_minor, currency, isNe)}
+                        {" · "}
+                        {isNe ? "खर्च" : "Expenses"}{" "}
+                        {formatMoney(m.direct_expenses_minor + m.operating_expenses_minor, currency, isNe)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-line text-xs text-muted">
                     <tr>
@@ -575,26 +674,104 @@ export function FarmerFinanceWorkspace({
                     ))}
                   </tbody>
                 </table>
+                </div>
               </Card>
             </div>
           )}
 
           {activeTab === "income" && (
             <Card className="overflow-x-auto p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-bold text-ink">
-                  {isNe ? "आम्दानी अभिलेख (दूध बिक्री + अन्य)" : "Income Ledger (Milk Sales + Other)"}
-                </h2>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      ["all", isNe ? "सबै आम्दानी" : "All Income"],
+                      ["animal", isNe ? "पशु आम्दानी" : "Animal Income"],
+                      ["farm", isNe ? "फार्म आम्दानी" : "Farm Income"],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <Button
+                      key={id}
+                      size="sm"
+                      variant={incomeFilter === id ? "primary" : "secondary"}
+                      onClick={() => setIncomeFilter(id)}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
                 <Button size="sm" onClick={() => openNewEntry("income")}>
                   <Plus className="size-4" />
                   {isNe ? "आम्दानी थप्नुहोस्" : "Add Income"}
                 </Button>
               </div>
-              {ws.income_rows.length === 0 ? (
+              {ws.income_rows.filter((r) =>
+                incomeFilter === "all"
+                  ? true
+                  : incomeFilter === "animal"
+                    ? Boolean(r.animal_code || r.animal)
+                    : !r.animal_code && !r.animal,
+              ).length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted">
                   {isNe ? "यो अवधिमा कुनै आम्दानी अभिलेख छैन।" : "No income records in this period."}
                 </p>
               ) : (
+                <>
+                <div className="space-y-2 md:hidden">
+                  {ws.income_rows
+                    .filter((r) =>
+                      incomeFilter === "all"
+                        ? true
+                        : incomeFilter === "animal"
+                          ? Boolean(r.animal_code || r.animal)
+                          : !r.animal_code && !r.animal,
+                    )
+                    .map((row) => (
+                      <div key={row.row_key} className="rounded-lg border border-line p-3 text-sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-medium text-ink">{row.description}</p>
+                            <p className="text-xs text-muted">
+                              {formatBusinessDate(row.entry_date, locale)}
+                              {" · "}
+                              {isNe ? row.category_name_ne : row.category_name_en}
+                              {row.animal ? ` · ${row.animal}` : ""}
+                            </p>
+                          </div>
+                          <p className="shrink-0 font-semibold text-emerald-700">
+                            {formatMoney(row.amount_minor, currency, isNe)}
+                          </p>
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <Badge tone="neutral">{originLabel(row.record_origin, isNe)}</Badge>
+                          <Badge tone={paymentTone(row.payment_status)}>
+                            {paymentLabel(row.payment_status, isNe)}
+                          </Badge>
+                        </div>
+                        {row.is_editable_here && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {row.outstanding_minor > 0 && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setPaymentModalRow(row);
+                                  setPaymentAmount(String(row.amount_minor / 100));
+                                }}
+                              >
+                                <CheckCircle2 className="size-3.5" />
+                                {isNe ? "प्राप्त" : "Receive"}
+                              </Button>
+                            )}
+                            <Button size="sm" variant="ghost" onClick={() => handleVoidEntry(row)}>
+                              <Trash2 className="size-3.5 text-danger-600" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                </div>
+                <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-line text-xs text-muted">
                     <tr>
@@ -607,7 +784,15 @@ export function FarmerFinanceWorkspace({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
-                    {ws.income_rows.map((row) => (
+                    {ws.income_rows
+                      .filter((r) =>
+                        incomeFilter === "all"
+                          ? true
+                          : incomeFilter === "animal"
+                            ? Boolean(r.animal_code || r.animal)
+                            : !r.animal_code && !r.animal,
+                      )
+                      .map((row) => (
                       <tr key={row.row_key}>
                         <td className="py-2.5 pr-3 whitespace-nowrap">{formatBusinessDate(row.entry_date, locale)}</td>
                         <td className="py-2.5 pr-3">
@@ -653,6 +838,8 @@ export function FarmerFinanceWorkspace({
                     ))}
                   </tbody>
                 </table>
+                </div>
+                </>
               )}
             </Card>
           )}
@@ -660,20 +847,114 @@ export function FarmerFinanceWorkspace({
           {activeTab === "expenses" && (
             <div className="space-y-4">
               <Card className="overflow-x-auto p-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-ink">
-                    {isNe ? "खर्च अभिलेख (प्रत्यक्ष र सञ्चालन)" : "Expense Ledger (Direct & Operating)"}
-                  </h2>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        ["all", isNe ? "सबै खर्च" : "All Expenses"],
+                        ["animal", isNe ? "पशु खर्च" : "Animal Expenses"],
+                        ["operating", isNe ? "सञ्चालन खर्च" : "Farm Operating Costs"],
+                        ["recurring", isNe ? "नियमित खर्च" : "Recurring Expenses"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <Button
+                        key={id}
+                        size="sm"
+                        variant={expenseFilter === id ? "primary" : "secondary"}
+                        onClick={() => setExpenseFilter(id)}
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
                   <Button size="sm" onClick={() => openNewEntry("expense")}>
                     <Plus className="size-4" />
                     {isNe ? "खर्च थप्नुहोस्" : "Add Expense"}
                   </Button>
                 </div>
-                {ws.expense_rows.length === 0 ? (
+                {ws.expense_rows.filter((r) =>
+                  expenseFilter === "all"
+                    ? true
+                    : expenseFilter === "animal"
+                      ? Boolean(r.animal_code || r.animal)
+                      : expenseFilter === "operating"
+                        ? r.cost_group === "operating_cost"
+                        : r.record_origin === "recurring",
+                ).length === 0 ? (
                   <p className="py-6 text-center text-sm text-muted">
                     {isNe ? "यो अवधिमा कुनै खर्च अभिलेख छैन।" : "No expense records in this period."}
                   </p>
                 ) : (
+                  <>
+                  <div className="space-y-2 md:hidden">
+                    {ws.expense_rows
+                      .filter((r) =>
+                        expenseFilter === "all"
+                          ? true
+                          : expenseFilter === "animal"
+                            ? Boolean(r.animal_code || r.animal)
+                            : expenseFilter === "operating"
+                              ? r.cost_group === "operating_cost"
+                              : r.record_origin === "recurring",
+                      )
+                      .map((row) => (
+                        <div key={row.row_key} className="rounded-lg border border-line p-3 text-sm">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-medium text-ink">
+                                {row.description}
+                                {row.is_estimated && (
+                                  <Badge tone="warning" className="ml-2">
+                                    {isNe ? "अनुमानित" : "Estimated"}
+                                  </Badge>
+                                )}
+                              </p>
+                              <p className="text-xs text-muted">
+                                {formatBusinessDate(row.entry_date, locale)}
+                                {" · "}
+                                {isNe ? row.category_name_ne : row.category_name_en}
+                                {row.animal ? ` · ${row.animal}` : ""}
+                              </p>
+                            </div>
+                            <p className="shrink-0 font-semibold text-ink">
+                              {formatMoney(row.amount_minor, currency, isNe)}
+                            </p>
+                          </div>
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                            <Badge tone="neutral">{originLabel(row.record_origin, isNe)}</Badge>
+                            <Badge tone={paymentTone(row.payment_status)}>
+                              {paymentLabel(row.payment_status, isNe)}
+                            </Badge>
+                            {row.outstanding_minor > 0 && (
+                              <span className="text-xs text-danger-700">
+                                {isNe ? "बाँकी" : "Due"}: {formatMoney(row.outstanding_minor, currency, isNe)}
+                              </span>
+                            )}
+                          </div>
+                          {row.is_editable_here && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {row.outstanding_minor > 0 && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setPaymentModalRow(row);
+                                    setPaymentAmount(String(row.amount_minor / 100));
+                                  }}
+                                >
+                                  <CheckCircle2 className="size-3.5" />
+                                  {isNe ? "तिर्नुहोस्" : "Pay"}
+                                </Button>
+                              )}
+                              <Button size="sm" variant="ghost" onClick={() => handleVoidEntry(row)}>
+                                <Trash2 className="size-3.5 text-danger-600" />
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                  </div>
+                  <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left text-sm">
                     <thead className="border-b border-line text-xs text-muted">
                       <tr>
@@ -686,7 +967,17 @@ export function FarmerFinanceWorkspace({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
-                      {ws.expense_rows.map((row) => (
+                      {ws.expense_rows
+                        .filter((r) =>
+                          expenseFilter === "all"
+                            ? true
+                            : expenseFilter === "animal"
+                              ? Boolean(r.animal_code || r.animal)
+                              : expenseFilter === "operating"
+                                ? r.cost_group === "operating_cost"
+                                : r.record_origin === "recurring",
+                        )
+                        .map((row) => (
                         <tr key={row.row_key}>
                           <td className="py-2.5 pr-3 whitespace-nowrap">{formatBusinessDate(row.entry_date, locale)}</td>
                           <td className="py-2.5 pr-3">
@@ -744,6 +1035,8 @@ export function FarmerFinanceWorkspace({
                       ))}
                     </tbody>
                   </table>
+                  </div>
+                  </>
                 )}
               </Card>
 
@@ -797,7 +1090,41 @@ export function FarmerFinanceWorkspace({
 
           {activeTab === "pnl" && (
             <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  <Button size="sm" variant={pnlView === "farm" ? "primary" : "secondary"} onClick={() => setPnlView("farm")}>
+                    {isNe ? "फार्म स्तर" : "Farm Level"}
+                  </Button>
+                  <Button size="sm" variant={pnlView === "animal" ? "primary" : "secondary"} onClick={() => setPnlView("animal")}>
+                    {isNe ? "व्यक्तिगत पशु" : "Individual Animal"}
+                  </Button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setFromDate(monthStartIso);
+                      setToDate(todayIso);
+                    }}
+                  >
+                    {isNe ? "यो महिना" : "This Month"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setFromDate(`${todayIso.slice(0, 4)}-01-01`);
+                      setToDate(todayIso);
+                    }}
+                  >
+                    {isNe ? "यो वर्ष" : "This Year"}
+                  </Button>
+                </div>
+              </div>
+
               {/* P&L Statement */}
+              {pnlView === "farm" && (
               <div className="grid gap-4 lg:grid-cols-3">
                 <Card className="p-4">
                   <h3 className="text-sm font-bold text-emerald-700">{isNe ? "आम्दानी" : "Income"}</h3>
@@ -847,8 +1174,10 @@ export function FarmerFinanceWorkspace({
                   </div>
                 </Card>
               </div>
+              )}
 
               {/* Animal Profitability Table */}
+              {pnlView === "animal" && (
               <Card className="overflow-x-auto p-4">
                 <div className="mb-3">
                   <h2 className="text-sm font-bold text-ink">
@@ -865,6 +1194,33 @@ export function FarmerFinanceWorkspace({
                     {isNe ? "यस फार्ममा सक्रिय पशु छैनन्।" : "No active animals to evaluate."}
                   </p>
                 ) : (
+                  <>
+                  <div className="space-y-2 md:hidden">
+                    {ws.animal_profitability.map((a) => (
+                      <div key={a.animal_id} className="rounded-lg border border-line p-3 text-sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <Link
+                            href={`/farmer/animals/${encodeURIComponent(a.animal_code)}?view=finance`}
+                            className="font-semibold text-brand-700 hover:underline"
+                          >
+                            {a.animal_name || a.animal_code}
+                          </Link>
+                          <p className={`font-bold ${a.net_profit_after_operating_minor >= 0 ? "text-emerald-700" : "text-danger-700"}`}>
+                            {formatMoney(a.net_profit_after_operating_minor, currency, isNe)}
+                          </p>
+                        </div>
+                        <p className="mt-1 text-xs text-muted">
+                          {a.animal_code} · {a.produced_milk_litres.toFixed(1)} L
+                        </p>
+                        <p className="mt-1 text-xs text-muted">
+                          {isNe ? "आम्दानी" : "Income"} {formatMoney(a.total_income_minor, currency, isNe)}
+                          {" · "}
+                          {isNe ? "प्रत्यक्ष खर्च" : "Direct"} {formatMoney(a.total_expense_before_operating_minor, currency, isNe)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left text-sm">
                     <thead className="border-b border-line text-xs text-muted">
                       <tr>
@@ -906,8 +1262,11 @@ export function FarmerFinanceWorkspace({
                       ))}
                     </tbody>
                   </table>
+                  </div>
+                  </>
                 )}
               </Card>
+              )}
             </div>
           )}
         </>
@@ -1096,7 +1455,7 @@ export function FarmerFinanceWorkspace({
             <FormField label={isNe ? "सुरु मिति" : "Start Date"} htmlFor="r-start" required>
               <Input id="r-start" type="date" value={recStartDate} onChange={(e) => setRecStartDate(e.target.value)} />
             </FormField>
-            <FormField label={isNe ? "भुक्तानी दिन (1-31)" : "Due Day (1-31)"} htmlFor="r-day">
+            <FormField label={isNe ? "भुक्तानी दिन (१–३१)" : "Due Day (1-31)"} htmlFor="r-day">
               <Input id="r-day" type="number" min="1" max="31" value={recDueDay} onChange={(e) => setRecDueDay(e.target.value)} />
             </FormField>
             <FormField label={isNe ? "अन्त्य मिति" : "End Date"} htmlFor="r-end">

@@ -160,6 +160,13 @@ export interface AdminReproductiveRecord {
 
 export interface AdminCalvingRecord {
   id: number;
+  animal_code?: string | null;
+  animal_name?: string | null;
+  farm?: {
+    farm_code: string;
+    farm_name: string;
+    farmer?: { farmer_code: string; full_name: string } | null;
+  } | null;
   mother_animal?: {
     animal_code: string;
     animal_name: string | null;

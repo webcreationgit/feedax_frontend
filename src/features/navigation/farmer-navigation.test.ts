@@ -4,80 +4,69 @@ import { isActiveRoute } from "@/components/layout/sidebar-nav";
 
 import {
   farmerBottomNavigation,
+  farmerHeaderTitleKey,
   farmerMoreNavigation,
   farmerNavigation,
   isFarmerMoreActive,
 } from "./farmer-navigation";
 
-const items = farmerNavigation.flatMap((section) => section.items);
+const allHrefs = farmerNavigation.flatMap((section) =>
+  section.items.flatMap((item) => [
+    ...(item.href ? [item.href] : []),
+    ...(item.children ?? []).flatMap((child) => (child.href ? [child.href] : [])),
+  ]),
+);
 
 describe("farmer navigation", () => {
   it("links only to routes the farmer panel implements", () => {
-    expect(items.filter((item) => item.href).map((item) => item.href)).toEqual([
+    expect(allHrefs).toEqual([
       "/farmer",
-      "/farmer/assistant",
       "/farmer/farms",
       "/farmer/animals",
-      "/farmer/milk",
-      "/farmer/milk-sales",
-      "/farmer/finance",
-      "/farmer/health",
-      "/farmer/reproduction",
-      "/farmer/appointments",
-      "/farmer/reports",
-      "/farmer/feed",
       "/farmer/feed/plans",
       "/farmer/feed/records",
       "/farmer/feed/purchases",
-      "/farmer/notifications",
-      "/farmer/support",
+      "/farmer/feed/orders",
+      "/farmer/health",
+      "/farmer/vaccination",
+      "/farmer/deworming",
+      "/farmer/reproduction",
+      "/farmer/milk",
+      "/farmer/milk-sales",
+      "/farmer/finance",
+      "/farmer/finance/income",
+      "/farmer/finance/expenses",
+      "/farmer/finance/profit-loss",
+      "/farmer/appointments",
+      "/farmer/reports",
       "/farmer/subscription",
-      "/farmer/profile",
+      "/farmer/support",
     ]);
   });
 
-  it("never links to a page marked as planned", () => {
-    for (const item of items.filter((item) => item.planned)) {
-      expect(item.href).toBeUndefined();
-    }
-  });
-
-  it("keeps the mobile bar to four tabs plus the More sheet", () => {
+  it("keeps the mobile bottom bar focused on Home, Animals, Finance (+ Add Record & More)", () => {
     expect(farmerBottomNavigation.map((item) => item.href)).toEqual([
       "/farmer",
-      "/farmer/milk",
-      "/farmer/feed",
       "/farmer/animals",
+      "/farmer/finance",
     ]);
-    expect(farmerMoreNavigation.some((item) => item.href === "/farmer/farms")).toBe(
-      true,
-    );
-    expect(farmerMoreNavigation.some((item) => item.href === "/farmer/milk-sales")).toBe(
-      true,
-    );
-    expect(farmerMoreNavigation.some((item) => item.href === "/farmer/health")).toBe(
-      true,
-    );
-    expect(
-      farmerMoreNavigation.some((item) => item.href === "/farmer/reproduction"),
-    ).toBe(true);
-    expect(
-      farmerMoreNavigation.some((item) => item.href === "/farmer/appointments"),
-    ).toBe(true);
-    expect(
-      farmerMoreNavigation.some((item) => item.href === "/farmer/subscription"),
-    ).toBe(true);
-    expect(farmerMoreNavigation.some((item) => item.href === "/farmer/reports")).toBe(
-      true,
-    );
-    expect(farmerMoreNavigation.some((item) => item.href === "/farmer/support")).toBe(
-      true,
-    );
+    expect(farmerMoreNavigation.some((item) => item.href === "/farmer/feed/records")).toBe(true);
+    expect(farmerMoreNavigation.some((item) => item.href === "/farmer/milk-sales")).toBe(true);
+    expect(farmerMoreNavigation.some((item) => item.href === "/farmer/health")).toBe(true);
+    expect(farmerMoreNavigation.some((item) => item.href === "/farmer/feed")).toBe(false);
   });
 
-  it("highlights More for routes that live only in its sheet", () => {
-    expect(isFarmerMoreActive("/farmer/profile", isActiveRoute)).toBe(true);
+  it("highlights More when the active route lives in the More sheet", () => {
     expect(isFarmerMoreActive("/farmer/health", isActiveRoute)).toBe(true);
-    expect(isFarmerMoreActive("/farmer/milk", isActiveRoute)).toBe(false);
+    expect(isFarmerMoreActive("/farmer", isActiveRoute)).toBe(false);
+  });
+
+  it("keeps AI, notifications and settings available outside the sidebar", () => {
+    expect(farmerMoreNavigation.some((item) => item.href === "/farmer/assistant")).toBe(true);
+    expect(farmerMoreNavigation.some((item) => item.href === "/farmer/notifications")).toBe(true);
+    expect(farmerMoreNavigation.some((item) => item.href === "/farmer/profile")).toBe(true);
+    expect(farmerHeaderTitleKey("/farmer/feed/purchases")).toBe("farmer.nav.feedPurchases");
+    expect(farmerHeaderTitleKey("/farmer/assistant")).toBe("farmer.nav.assistant");
+    expect(farmerHeaderTitleKey("/farmer/profile")).toBe("farmer.nav.settings");
   });
 });

@@ -224,7 +224,12 @@ export async function otpRequestHandler(request: NextRequest): Promise<NextRespo
   if (!body) return jsonError("Invalid request.", 400);
 
   const mobile = readTrimmedString(body.mobile, 16);
-  const purpose = body.purpose === "register" ? "register" : "login";
+  const purpose =
+    body.purpose === "register"
+      ? "register"
+      : body.purpose === "reset_password"
+        ? "reset_password"
+        : "login";
   const password = purpose === "login" ? readString(body.password, 255) : null;
 
   if (!mobile) {
@@ -272,6 +277,42 @@ export async function otpVerifyHandler(request: NextRequest): Promise<NextRespon
     });
 
     return buildAuthResponse(data, body.next);
+  } catch (error) {
+    return authErrorResponse(error);
+  }
+}
+
+export async function passwordResetHandler(request: NextRequest): Promise<NextResponse> {
+  const rejected = guardMutation(request);
+  if (rejected) return rejected;
+
+  const body = await readBody(request);
+  if (!body) return jsonError("Invalid request.", 400);
+
+  const mobile = readTrimmedString(body.mobile, 16);
+  const code = readTrimmedString(body.code, 6);
+  const password = readString(body.password, 255);
+  const passwordConfirmation = readString(body.password_confirmation, 255);
+
+  if (!mobile || !code || !password || !passwordConfirmation) {
+    return jsonError("Mobile, code and password are required.", 422);
+  }
+
+  try {
+    await callLaravel("/auth/password/reset", {
+      method: "POST",
+      body: {
+        mobile,
+        code,
+        password,
+        password_confirmation: passwordConfirmation,
+      },
+    });
+
+    return NextResponse.json(
+      { status: "reset" },
+      { headers: NO_STORE_HEADERS },
+    );
   } catch (error) {
     return authErrorResponse(error);
   }

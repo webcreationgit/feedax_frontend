@@ -1,7 +1,8 @@
 import { cache } from "react";
 
-import { loadAdminArray, loadAdminList, queryString } from "@/features/admin/data";
+import { loadAdminArray, loadAdminItem, loadAdminList, queryString } from "@/features/admin/data";
 import type { AdminListResult } from "@/features/admin/types";
+import { withAdminCountryQuery } from "@/lib/admin-country";
 import { callLaravel, LaravelError } from "@/lib/auth/backend";
 import { getSessionToken } from "@/lib/auth/session";
 
@@ -26,8 +27,14 @@ export function loadFeedProducts(
     q: filters.q,
     page: filters.page,
     per_page: perPage,
+    is_feedax_product: filters.isFeedaxProduct ? 1 : undefined,
+    is_active: filters.isActive ? 1 : undefined,
   });
   return loadAdminList<AdminFeedProduct>(`/feed-products?${query}`);
+}
+
+export function loadFeedProduct(id: string): Promise<AdminFeedProduct | null> {
+  return loadAdminItem<AdminFeedProduct>(`/feed-products/${encodeURIComponent(id)}`);
 }
 
 export const loadFeedCategories = cache((): Promise<AdminFeedCategory[]> => {
@@ -78,7 +85,7 @@ export async function loadFeedOverview(filters: AdminFeedFilters): Promise<{
       summary?: AdminFeedOverviewSummary;
       records?: AdminFeedRecord[];
       health_supplements?: AdminFeedSupplementUsage[];
-    }>(`/feed-records?${query}`, { token });
+    }>(await withAdminCountryQuery(`/feed-records?${query}`), { token });
 
     const rows = Array.isArray(data?.records) ? data.records : [];
     return {

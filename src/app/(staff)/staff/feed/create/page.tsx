@@ -37,7 +37,7 @@ export default async function StaffFeedCreatePage({
   const [pickerOptions, productsRes, categories, units, displaySettings, initialGroups] =
     await Promise.all([
       loadLivestockPickerOptions(),
-      loadFeedProducts({ q: "", page: 1 }, 100),
+      loadFeedProducts({ q: "", page: 1 }, 200),
       loadFeedCategories(),
       loadMeasurementUnits(),
       loadDisplaySettings(),

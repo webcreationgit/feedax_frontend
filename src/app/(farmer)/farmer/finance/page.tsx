@@ -25,6 +25,8 @@ export default async function FarmerFinancePage({
       farms={pickerOptions.farms}
       animals={pickerOptions.animals}
       initialFarmCode={readParam(params.farm)}
+      initialTab="overview"
+      hideTabs
     />
   );
 }

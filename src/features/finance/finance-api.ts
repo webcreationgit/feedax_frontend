@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { withAdminCountryQuery } from "@/lib/admin-country";
 import { callLaravel, LaravelError } from "@/lib/auth/backend";
 import { getSessionToken } from "@/lib/auth/session";
 
@@ -13,7 +14,17 @@ export interface FinanceApiResult<T = unknown> {
   errors?: Record<string, string[]>;
 }
 
-const ALLOWED_PREFIXES = ["/farms/", "/animals/", "/finance/", "/admin/finance/"];
+const ALLOWED_PREFIXES = [
+  "/farms/",
+  "/animals/",
+  "/finance/",
+  "/admin/finance/",
+  "/admin/feed/",
+  "/feed-products",
+  "/feed-categories",
+  "/brands",
+  "/measurement-units",
+];
 
 /**
  * Single authenticated proxy for the farm finance and feeding automation API.
@@ -31,11 +42,17 @@ export async function financeRequest<T = unknown>(
   }
 
   try {
-    const { data, message } = await callLaravel<T>(path, { method, token, body });
+    const requestPath =
+      method === "GET" && (path.startsWith("/admin/feed") || path.startsWith("/admin/finance"))
+        ? await withAdminCountryQuery(path)
+        : path;
+    const { data, message } = await callLaravel<T>(requestPath, { method, token, body });
     if (method !== "GET") {
       revalidatePath("/farmer/finance");
       revalidatePath("/farmer/feed");
+      revalidatePath("/farmer/feed/orders");
       revalidatePath("/admin/finance");
+      revalidatePath("/admin/feed/orders");
     }
     return { success: true, status: 200, message, data };
   } catch (error) {

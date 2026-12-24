@@ -26,7 +26,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
   const nextParam = Array.isArray(params.next) ? params.next[0] : params.next;
   const next = safeNextPath(nextParam);
-  const session = await getSession();
+  let session;
+  try {
+    session = await getSession();
+  } catch {
+    session = { status: "anonymous" as const };
+  }
 
   if (session.status === "authenticated") {
     redirect(

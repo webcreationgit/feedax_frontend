@@ -1,3 +1,4 @@
+import { withAdminCountryQuery } from "@/lib/admin-country";
 import { callLaravel, LaravelError } from "@/lib/auth/backend";
 import { getSessionToken } from "@/lib/auth/session";
 
@@ -65,7 +66,7 @@ export async function loadAdminList<T>(path: string): Promise<AdminListResult<T>
   if (!token) return { status: "forbidden" };
 
   try {
-    const { data, meta } = await callLaravel<T[]>(path, { token });
+    const { data, meta } = await callLaravel<T[]>(await withAdminCountryQuery(path), { token });
 
     if (!Array.isArray(data)) {
       return { status: "unavailable" };
@@ -94,7 +95,7 @@ export async function loadAdminItem<T>(path: string): Promise<T | null> {
   if (!token) return null;
 
   try {
-    const { data } = await callLaravel<T>(path, { token });
+    const { data } = await callLaravel<T>(await withAdminCountryQuery(path), { token });
 
     return data ?? null;
   } catch {
@@ -108,7 +109,7 @@ export async function loadAdminArray<T>(path: string): Promise<T[]> {
   if (!token) return [];
 
   try {
-    const { data } = await callLaravel<T[]>(path, { token });
+    const { data } = await callLaravel<T[]>(await withAdminCountryQuery(path), { token });
 
     return Array.isArray(data) ? data : [];
   } catch {

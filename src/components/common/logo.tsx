@@ -4,6 +4,7 @@ import { cn } from "@/utils/cn";
 export function Logo({
   className,
   compact = false,
+  dense = false,
   large = false,
   platformName,
   companyName,
@@ -12,6 +13,8 @@ export function Logo({
   className?: string;
   /** Shows emblem-sized mark when sidebar is collapsed. */
   compact?: boolean;
+  /** Compact mark used beside the panel name in app sidebars. */
+  dense?: boolean;
   /** Larger showcase size for public and auth headers. */
   large?: boolean;
   platformName?: string | null;
@@ -46,7 +49,7 @@ export function Logo({
         alt={companyName ?? platformName ?? "FEEDAX – MERO KISAN"}
         className={cn(
           "w-auto shrink-0 object-contain",
-          large ? "h-28 sm:h-32" : "h-14",
+          large ? "h-28 sm:h-32" : dense ? "h-10" : "h-14",
         )}
       />
     </span>

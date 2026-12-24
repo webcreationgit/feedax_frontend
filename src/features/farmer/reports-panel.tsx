@@ -34,6 +34,8 @@ export const reportModuleOptions: readonly ReportModuleOption[] = [
   { module: "supplement_usage", ne: "सप्लिमेन्ट प्रयोग", en: "Supplement Usage", descNe: "FEEDAX पोषण र भिटामिन सप्लिमेन्ट अभिलेख", descEn: "FEEDAX mineral and nutritional supplements" },
   { module: "health", ne: "पशु स्वास्थ्य रिपोर्ट", en: "Animal Health", descNe: "लक्षण, उपचार र स्वास्थ्य जाँच विवरण", descEn: "Illness, treatments, and clinical checkups" },
   { module: "vaccinations", ne: "खोप अभिलेख", en: "Vaccination Records", descNe: "लगाइएका खोप र आगामी खोप मिति", descEn: "Administered vaccines and upcoming due dates" },
+  { module: "deworming", ne: "जुकाको औषधि अभिलेख", en: "Deworming Records", descNe: "दिइएको औषधि, मात्रा र अर्को मिति", descEn: "Recorded products, doses, and next due dates" },
+  { module: "feed_purchases", ne: "दाना खरिद रिपोर्ट", en: "Feed Purchases", descNe: "खरिद, भुक्तानी र बाँकी रकम", descEn: "Purchases, payments, and outstanding balances" },
   { module: "reproduction", ne: "प्रजनन अभिलेख", en: "Reproductive Records", descNe: "कृत्रिम गर्भाधान, गर्भ जाँच र ब्याउने मिति", descEn: "Insemination, pregnancy status, and calving" },
   { module: "appointments", ne: "पशु चिकित्सक भेटघाट", en: "Veterinary Appointments", descNe: "बुक गरिएका डाक्टर भेटघाटहरूको सूची", descEn: "Scheduled and past veterinarian appointments" },
   { module: "consultations", ne: "डाक्टर परामर्श विवरण", en: "Doctor Consultations", descNe: "सम्पन्न परामर्श नोट र सिफारिस", descEn: "Completed vet consultation notes & prescriptions" },
@@ -226,6 +228,15 @@ export function ReportsPanel({
                 disabled={downloadingModule !== null && !isBusy}
                 onClick={() => void handleDownload(item)}
                 className="w-full justify-center"
+                aria-label={
+                  isBusy
+                    ? isNe
+                      ? `${item.ne} तयार हुँदैछ`
+                      : `Generating ${item.en} PDF`
+                    : isNe
+                      ? `${item.ne} PDF डाउनलोड गर्नुहोस्`
+                      : `Download ${item.en} PDF`
+                }
               >
                 <Download className="size-3.5" aria-hidden="true" />
                 {isBusy

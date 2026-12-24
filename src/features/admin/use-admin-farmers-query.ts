@@ -24,7 +24,16 @@ export function useAdminFarmers(
   filters: AdminFarmerListFilters,
 ): UseQueryResult<AdminListResult<AdminFarmerRow>> {
   return useQuery({
-    queryKey: queryKeys.admin.farmers(filters),
+    queryKey: queryKeys.admin.farmers({
+      ...filters,
+      countryCode:
+        typeof document === "undefined"
+          ? "ALL"
+          : document.cookie
+              .split("; ")
+              .find((row) => row.startsWith("feedax_admin_country="))
+              ?.split("=")[1] || "ALL",
+    }),
     queryFn: async (): Promise<AdminListResult<AdminFarmerRow>> => {
       const params = new URLSearchParams({
         page: String(filters.page),

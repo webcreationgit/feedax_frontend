@@ -155,7 +155,9 @@ export function CountriesView({
                 <th className="px-3 py-2">{isNe ? "देश" : "Country"}</th>
                 <th className="px-3 py-2">{isNe ? "कोड" : "Code"}</th>
                 <th className="px-3 py-2">{isNe ? "मुद्रा" : "Currency"}</th>
+                <th className="px-3 py-2">{isNe ? "समय क्षेत्र" : "Timezone"}</th>
                 <th className="px-3 py-2">SMS</th>
+                <th className="px-3 py-2">{isNe ? "तयारी" : "Ready"}</th>
                 <th className="px-3 py-2">{isNe ? "स्थिति" : "Status"}</th>
                 <th className="px-3 py-2" />
               </tr>
@@ -171,7 +173,13 @@ export function CountriesView({
                   </td>
                   <td className="px-3 py-2">{country.code} · {country.calling_code}</td>
                   <td className="px-3 py-2">{country.currency}</td>
+                  <td className="px-3 py-2">{country.timezone}</td>
                   <td className="px-3 py-2">{country.sms_provider}</td>
+                  <td className="px-3 py-2">
+                    <Badge tone={providers.includes(country.sms_provider) ? "success" : "warning"}>
+                      {providers.includes(country.sms_provider) ? (isNe ? "तयार" : "Ready") : (isNe ? "कन्फिगर बाँकी" : "Needs setup")}
+                    </Badge>
+                  </td>
                   <td className="px-3 py-2">
                     <Badge tone={country.is_active ? "success" : "neutral"}>{country.is_active ? "active" : "inactive"}</Badge>
                     {country.is_default && <Badge tone="brand" className="ml-1">default</Badge>}

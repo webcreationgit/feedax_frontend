@@ -74,7 +74,7 @@ export default async function AdminFeedPage({
     farmGroups,
     displaySettings,
   ] = await Promise.all([
-    loadFeedProducts({ q: "", page: 1 }, 100),
+    loadFeedProducts({ q: "", page: 1 }, 200),
     loadFeedCategories(),
     loadFeedBrands(),
     loadMeasurementUnits(),

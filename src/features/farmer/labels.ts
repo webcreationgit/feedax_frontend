@@ -21,6 +21,18 @@ const farmerMappings = {
     male: "farmer.animals.male",
     unknown: "farmer.animals.unknown",
   },
+  lactation: {
+    lactating: "farmer.animals.lactation.lactating",
+    dry: "farmer.animals.lactation.dry",
+    heifer: "farmer.animals.lactation.heifer",
+    calf: "farmer.animals.lactation.calf",
+    unknown: "farmer.animals.lactation.unknown",
+  },
+  calvingOutcome: {
+    live_birth: "farmer.animals.calving.live_birth",
+    stillbirth: "farmer.animals.calving.stillbirth",
+    other: "farmer.animals.calving.other",
+  },
   healthCategory: {
     illness: "farmer.health.category.illness",
     injury: "farmer.health.category.injury",

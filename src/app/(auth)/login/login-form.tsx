@@ -607,7 +607,12 @@ export function LoginForm({ nextPath, expired }: LoginFormProps) {
           )}
         </form>
 
-        <p className="mt-6 border-t border-line pt-5 text-center text-xs text-muted">
+        <p className="mt-4 text-center text-xs">
+          <Link href="/forgot-password" className="font-semibold text-brand-700 hover:underline">
+            {isNe ? "पासवर्ड बिर्सनुभयो?" : "Forgot password?"}
+          </Link>
+        </p>
+        <p className="mt-4 border-t border-line pt-5 text-center text-xs text-muted">
           {t("auth.newFarmer")}{" "}
           <Link href="/register" className="font-semibold text-brand-700 hover:underline">
             {t("public.registerCta")}

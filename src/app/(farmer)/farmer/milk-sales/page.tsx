@@ -6,6 +6,7 @@ import {
   type MilkSalesSummaryData,
 } from "@/features/farmer/sales-view";
 import { loadFarmerPaginated, loadFarmerResource } from "@/features/farmer/feedback-data";
+import type { FarmerDashboardData } from "@/features/farmer/dashboard-view";
 import { requireRole } from "@/lib/auth/session";
 
 export const instant = false;
@@ -21,15 +22,17 @@ const emptySummary: MilkSalesSummaryData = {
 
 export default async function FarmerMilkSalesPage() {
   await requireRole("farmer", "/farmer/milk-sales");
-  const [rows, summary] = await Promise.all([
+  const [rows, summary, dashboard] = await Promise.all([
     loadFarmerPaginated<MilkSaleRow>("/milk-sales?per_page=30"),
     loadFarmerResource<MilkSalesSummaryData>("/milk-sales/summary", emptySummary),
+    loadFarmerResource<FarmerDashboardData | null>("/farmer/dashboard", null),
   ]);
 
   return (
     <MilkSalesView
       rows={rows}
       summary={summary}
+      currencyCode={dashboard?.currency ?? dashboard?.farmer?.currency ?? "NPR"}
       createHref="/farmer/milk-sales/create"
     />
   );
