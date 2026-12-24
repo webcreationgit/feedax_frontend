@@ -33,8 +33,35 @@ export function loadFeedProducts(
   return loadAdminList<AdminFeedProduct>(`/feed-products?${query}`);
 }
 
-export function loadFeedProduct(id: string): Promise<AdminFeedProduct | null> {
-  return loadAdminItem<AdminFeedProduct>(`/feed-products/${encodeURIComponent(id)}`);
+export async function loadFeedProduct(id: string): Promise<AdminFeedProduct | null> {
+  const product = await loadAdminItem<AdminFeedProduct>(`/feed-products/${encodeURIComponent(id)}`);
+  if (product?.id) return product;
+
+  // Some deployed APIs expose PATCH /feed-products/{id} without GET show.
+  // The catalog list still returns the same product payload the edit form needs.
+  const token = await getSessionToken();
+  if (!token) return null;
+
+  try {
+    let page = 1;
+    let lastPage = 1;
+
+    do {
+      const { data, meta } = await callLaravel<AdminFeedProduct[]>(
+        `/feed-products?per_page=200&page=${page}`,
+        { token },
+      );
+      const rows = Array.isArray(data) ? data : [];
+      const match = rows.find((row) => String(row.id) === id);
+      if (match) return match;
+      lastPage = meta?.last_page ?? 1;
+      page += 1;
+    } while (page <= lastPage);
+  } catch {
+    return null;
+  }
+
+  return null;
 }
 
 export const loadFeedCategories = cache((): Promise<AdminFeedCategory[]> => {

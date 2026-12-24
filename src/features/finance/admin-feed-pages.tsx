@@ -146,7 +146,11 @@ export function AdminFeedOverviewView() {
         </FormField>
       </Card>
 
-      {query.isLoading || !d ? (
+      {query.isError ? (
+        <Alert tone="danger" title={isNe ? "सारांश लोड भएन" : "Overview could not load"}>
+          {query.error instanceof Error ? query.error.message : isNe ? "पुनः प्रयास गर्नुहोस्।" : "Please try again."}
+        </Alert>
+      ) : query.isLoading || !d ? (
         <Card className="p-6 text-center text-sm text-muted">{isNe ? "लोड हुँदैछ..." : "Loading..."}</Card>
       ) : (
         <>

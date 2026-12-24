@@ -506,13 +506,26 @@ export async function saveFeedaxProductAction(
   for (const unitId of formData.getAll("compatible_unit_ids")) {
     if (String(unitId).trim()) multipart.append("compatible_unit_ids[]", String(unitId).trim());
   }
-  for (const country of ["NP", "IN"]) {
+  const selectedCountries = formData
+    .getAll("country_codes")
+    .map((code) => String(code).trim().toUpperCase())
+    .filter((code) => code === "NP" || code === "IN");
+  const pricedCountries = selectedCountries.length > 0 ? selectedCountries : ["NP"];
+  for (const country of pricedCountries) {
     const amt = text(formData, `ref_price_${country}_amount`);
     const basis = text(formData, `ref_price_${country}_basis`) || "per_unit";
-    if (amt !== "") {
-      multipart.append(`reference_prices[${country}][amount]`, amt);
-      multipart.append(`reference_prices[${country}][basis]`, basis);
+    const amount = Number(amt);
+    if (amt === "" || !Number.isFinite(amount) || amount <= 0) {
+      return {
+        success: false,
+        message:
+          country === "IN"
+            ? "Enter the India price in INR. Farmers need this product price."
+            : "Enter the Nepal price in NPR. Farmers need this product price.",
+      };
     }
+    multipart.append(`reference_prices[${country}][amount]`, amt);
+    multipart.append(`reference_prices[${country}][basis]`, basis);
   }
   const image = formData.get("image");
   if (image instanceof File && image.size > 0) multipart.append("image", image);

@@ -124,6 +124,12 @@ export function FeedProductForm({
     product?.category?.id ? String(product.category.id) : "",
   );
   const [quickAdd, setQuickAdd] = useState<"brand" | "category" | null>(null);
+  const [countryNp, setCountryNp] = useState(
+    product ? !product.country_codes?.length || product.country_codes.includes("NP") : true,
+  );
+  const [countryIn, setCountryIn] = useState(
+    product ? !product.country_codes?.length || product.country_codes.includes("IN") : false,
+  );
 
   const filteredCategories = categoryList.filter((c) => {
     if (!c.is_active) return false;
@@ -405,44 +411,72 @@ export function FeedProductForm({
           {/* Section 4: Country Availability & Reference Pricing */}
           <section className="space-y-3">
             <h2 className="border-b border-line pb-1.5 text-sm font-bold text-ink">
-              {isNe ? "४. देश उपलब्धता र सन्दर्भ मूल्य (ऐच्छिक)" : "4. Country Availability & Reference Pricing (Optional)"}
+              {isNe ? "४. देश उपलब्धता र उत्पादन मूल्य" : "4. Country Availability & Product Price"}
             </h2>
+            <p className="text-xs text-muted">
+              {isNe
+                ? "किसानले अर्डर र खरिद गर्दा यही मूल्य प्रयोग हुन्छ। छानिएको देशको मूल्य अनिवार्य छ। नेपाल र भारतको मूल्य अलग राखिन्छ।"
+                : "Farmers use this price for orders and purchases. Enter a price for every selected country. Nepal and India prices stay separate."}
+            </p>
             <div className="grid gap-4 sm:grid-cols-2">
               {(
                 [
-                  ["NP", "Nepal (NPR)"],
-                  ["IN", "India (INR)"],
+                  ["NP", "Nepal (NPR)", countryNp, setCountryNp],
+                  ["IN", "India (INR)", countryIn, setCountryIn],
                 ] as const
-              ).map(([code, label]) => (
+              ).map(([code, label, checked, setChecked]) => (
                 <div key={code} className="rounded-xl border border-line bg-canvas p-3 space-y-2.5">
                   <label className="flex items-center gap-2 text-sm font-semibold text-ink">
                     <input
                       type="checkbox"
                       name="country_codes"
                       value={code}
-                      defaultChecked={
-                        !product?.country_codes?.length || product.country_codes.includes(code)
-                      }
+                      checked={checked}
+                      onChange={(event) => setChecked(event.target.checked)}
                       className="size-4 accent-brand-600"
                     />
                     {label}
                   </label>
                   <div className="grid grid-cols-2 gap-2">
-                    <Input
-                      name={`ref_price_${code}_amount`}
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder={isNe ? "सन्दर्भ मूल्य" : "Reference price"}
-                      defaultValue={refPrices[code]?.amount ?? ""}
-                    />
-                    <Select
-                      name={`ref_price_${code}_basis`}
-                      defaultValue={refPrices[code]?.basis ?? "per_unit"}
+                    <FormField
+                      label={
+                        code === "NP"
+                          ? isNe
+                            ? "नेपाल मूल्य (NPR)"
+                            : "Nepal price (NPR)"
+                          : isNe
+                            ? "भारत मूल्य (INR)"
+                            : "India price (INR)"
+                      }
+                      htmlFor={`fp-price-${code}`}
+                      required={checked}
                     >
-                      <option value="per_unit">{isNe ? "प्रति इकाई" : "Per Unit"}</option>
-                      <option value="per_package">{isNe ? "प्रति प्याकेज" : "Per Package"}</option>
-                    </Select>
+                      <Input
+                        id={`fp-price-${code}`}
+                        name={`ref_price_${code}_amount`}
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        required={checked}
+                        disabled={!checked}
+                        placeholder={isNe ? "उत्पादन मूल्य" : "Product price"}
+                        defaultValue={refPrices[code]?.amount ?? ""}
+                      />
+                    </FormField>
+                    <FormField
+                      label={isNe ? "मूल्य आधार" : "Price basis"}
+                      htmlFor={`fp-price-basis-${code}`}
+                    >
+                      <Select
+                        id={`fp-price-basis-${code}`}
+                        name={`ref_price_${code}_basis`}
+                        defaultValue={refPrices[code]?.basis ?? "per_unit"}
+                        disabled={!checked}
+                      >
+                        <option value="per_unit">{isNe ? "प्रति इकाई" : "Per Unit"}</option>
+                        <option value="per_package">{isNe ? "प्रति प्याकेज" : "Per Package"}</option>
+                      </Select>
+                    </FormField>
                   </div>
                 </div>
               ))}
